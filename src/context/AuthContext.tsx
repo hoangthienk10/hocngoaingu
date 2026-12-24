@@ -110,12 +110,23 @@ function migrateGuestProgressToUser(userId: string): void {
   if (typeof window === "undefined") return;
   try {
     const targetKey = `lingoflip_progress_v1:${userId}`;
-    if (window.localStorage.getItem(targetKey)) return;
-    const guestRaw =
-      window.localStorage.getItem(GUEST_PROGRESS_KEY) ??
-      window.localStorage.getItem(LEGACY_PROGRESS_KEY);
-    if (guestRaw) {
-      window.localStorage.setItem(targetKey, guestRaw);
+    if (!window.localStorage.getItem(targetKey)) {
+      const guestRaw =
+        window.localStorage.getItem(GUEST_PROGRESS_KEY) ??
+        window.localStorage.getItem(LEGACY_PROGRESS_KEY);
+      if (guestRaw) {
+        window.localStorage.setItem(targetKey, guestRaw);
+      }
+    }
+
+    const targetStudyKey = `lingoflip_study_v2:${userId}`;
+    if (!window.localStorage.getItem(targetStudyKey)) {
+      const guestStudyRaw = window.localStorage.getItem(
+        "lingoflip_study_v2:guest"
+      );
+      if (guestStudyRaw) {
+        window.localStorage.setItem(targetStudyKey, guestStudyRaw);
+      }
     }
   } catch {
     // Ignore migration errors

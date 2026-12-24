@@ -1,0 +1,55 @@
+{
+  "tracks": [
+    {
+      "slug": "giao-tiep-cong-so",
+      "title": "Giao tiếp công sở B1",
+      "subtitle": "Workplace Meetings, Emails & Project Alignment",
+      "goal": "Tự tin cập nhật tiến độ trong họp tuần, viết email chuyên nghiệp và xử lý yêu cầu gấp với đồng nghiệp, khách hàng quốc tế.",
+      "targetLevel": "B1",
+      "recommendedFor": ["B1", "B2", "C1"],
+      "estimatedWeeks": 4,
+      "color": "indigo",
+      "stages": [
+        {
+          "id": "stage-office-1",
+          "title": "Chặng 1: Họp nhóm & Báo cáo tiến độ",
+          "description": "Làm chủ cấu trúc cập nhật tiến độ, nêu vướng mắc (blockers) và thống nhất hạn chót rõ ràng.",
+          "lessonSlugs": ["hop-nhom-cap-nhat-tien-do"]
+        },
+        {
+          "id": "stage-office-2",
+          "title": "Chặng 2: Viết Email & Phản hồi chuyên nghiệp",
+          "description": "Soạn email theo dõi dự án (follow-up), thương lượng thời hạn lịch sự và phản hồi mang tính xây dựng.",
+          "lessonSlugs": [
+            "viet-email-follow-up-khach-hang",
+            "de-xuat-va-thuong-luong-deadline"
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "nen-tang-giao-tiep",
+      "title": "Nền tảng giao tiếp thực tế",
+      "subtitle": "Everyday Foundations & Natural Small Talk",
+      "goal": "Xây nền vững chắc về nghe-đọc theo ngữ cảnh, từ vựng thông dụng và phản xạ đặt câu chuẩn xác cho người mới hoặc mất gốc.",
+      "targetLevel": "A2",
+      "recommendedFor": ["A1", "A2"],
+      "estimatedWeeks": 3,
+      "color": "emerald",
+      "stages": [
+        {
+          "id": "stage-found-1",
+          "title": "Chặng 1: Kết nối & Trò chuyện tự nhiên",
+          "description": "Mở lời lịch sự, duy trì cuộc trò chuyện xã giao và hỏi thăm kế hoạch cuối tuần bằng câu ngắn chuẩn tự nhiên.",
+          "lessonSlugs": ["bat-chuyen-va-ket-noi-hang-ngay"]
+        },
+        {
+          "id": "stage-found-2",
+          "title": "Chặng 2: Bước đệm vào môi trường làm việc",
+          "description": "Chuyển tiếp mượt mà sang các mẫu câu cập nhật tiến độ cơ bản khi làm việc nhóm.",
+          "lessonSlugs": ["hop-nhom-cap-nhat-tien-do"]
+        }
+      ]
+    }
+  ]
+}

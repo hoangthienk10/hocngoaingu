@@ -1,0 +1,299 @@
+"use client";
+
+import Link from "next/link";
+import {
+  ArrowRight,
+  Award,
+  BarChart3,
+  Bookmark,
+  BookOpen,
+  Clock,
+  Flame,
+  PlayCircle,
+  Repeat,
+  Target,
+} from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { useStudyStore } from "@/hooks/use-study-store";
+import {
+  SKILL_LABELS,
+  type Lesson,
+  type StudySkill,
+} from "@/types/study";
+
+interface DashboardClientProps {
+  lessons: Lesson[];
+}
+
+export function DashboardClient({ lessons }: DashboardClientProps) {
+  const { user } = useAuth();
+  const { state, isReady, metrics } = useStudyStore();
+
+  const activeLesson =
+    (isReady && state.lastActiveLessonSlug
+      ? lessons.find((l) => l.slug === state.lastActiveLessonSlug)
+      : null) ?? lessons[0];
+
+  const activeLessonRecord =
+    isReady && activeLesson ? state.lessons[activeLesson.slug] : null;
+  const maxDayMinutes = Math.max(
+    10,
+    ...metrics.last7Days.map((d) => d.minutes)
+  );
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12 space-y-8">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+            <BarChart3 className="h-4 w-4" />
+            <span>
+              {user
+                ? `Bảng tiến độ • ${user.name}`
+                : "Bảng tiến độ (Guest Mode)"}
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+            Theo dõi nhịp học mỗi tuần
+          </h1>
+        </div>
+
+        {!user && (
+          <Link
+            href="/auth/register"
+            className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/60 px-4 py-2 text-xs sm:text-sm font-bold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 transition-colors"
+          >
+            Tạo tài khoản để tách hồ sơ riêng →
+          </Link>
+        )}
+      </div>
+
+      {/* Top 4 KPI Cards */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span>Streak ngày học</span>
+            <Flame className="h-4 w-4 text-amber-500" />
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+            {isReady ? metrics.streakDays : 0}{" "}
+            <span className="text-sm font-semibold text-slate-500">ngày</span>
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Học ít nhất 1 bài hoặc phiên ôn/ngày
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span>Số phút luyện tuần</span>
+            <Clock className="h-4 w-4 text-indigo-500" />
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+            {isReady ? metrics.weeklyMinutes : 0}{" "}
+            <span className="text-sm font-semibold text-slate-500">phút</span>
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Tổng trong 7 ngày gần nhất
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span>Bài đã hoàn thành</span>
+            <BookOpen className="h-4 w-4 text-emerald-500" />
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+            {isReady ? metrics.completedLessonCount : 0}
+            <span className="text-sm font-semibold text-slate-400">
+              {" "}
+              / {lessons.length}
+            </span>
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Ước lượng CEFR:{" "}
+            <strong>{isReady && state.placementResult ? state.placementResult.estimatedCefr : "Chưa test"}</strong>
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <span>Sổ tay &amp; Ôn tập</span>
+            <Bookmark className="h-4 w-4 text-violet-500" />
+          </div>
+          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+            {isReady ? state.notebook.length : 0}{" "}
+            <span className="text-sm font-semibold text-slate-500">từ</span>
+          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {isReady ? metrics.unresolvedWrongCount : 0} câu sai chờ làm lại
+          </p>
+        </div>
+      </section>
+
+      {/* CARD "ĐANG HỌC DỞ" */}
+      {activeLesson && (
+        <section className="rounded-3xl border border-indigo-300 dark:border-indigo-700 bg-gradient-to-r from-indigo-50/80 via-white to-violet-50/60 dark:from-indigo-950/60 dark:via-slate-900 dark:to-violet-950/40 p-6 sm:p-7 shadow-xs">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-3 py-0.5 text-xs font-bold text-white">
+                  <PlayCircle className="h-3.5 w-3.5" />
+                  {activeLessonRecord && !activeLessonRecord.completed
+                    ? "Đang học dở"
+                    : state.lastActiveLessonSlug
+                    ? "Bài tiếp theo gợi ý"
+                    : "Bắt đầu bài học đầu tiên"}
+                </span>
+                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                  {activeLesson.level} • {activeLesson.topic} •{" "}
+                  {activeLesson.durationMinutes} phút
+                </span>
+              </div>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+                {activeLesson.title}
+              </h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300 max-w-2xl">
+                {activeLesson.objective}
+              </p>
+            </div>
+
+            <Link
+              href={`/lessons/${activeLesson.slug}`}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 transition-colors"
+            >
+              <span>Mở đúng bài này</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {/* 7-Day Weekly Minutes Chart + Skill Accuracy */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Weekly Minutes Bar Chart */}
+        <section className="lg:col-span-6 rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                Phút luyện 7 ngày qua
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Tự động ghi nhận khi hoàn thành bài test, bài học hoặc phiên ôn
+              </p>
+            </div>
+            <span className="rounded-xl bg-indigo-50 dark:bg-indigo-950 px-3 py-1 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+              {isReady ? metrics.weeklyMinutes : 0} phút
+            </span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-2 items-end h-40 pt-4">
+            {metrics.last7Days.map((day) => {
+              const heightPct =
+                day.minutes > 0
+                  ? Math.max(14, Math.round((day.minutes / maxDayMinutes) * 100))
+                  : 6;
+              return (
+                <div
+                  key={day.key}
+                  className="flex flex-col items-center justify-end gap-2 h-full"
+                >
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    {day.minutes > 0 ? `${day.minutes}p` : ""}
+                  </span>
+                  <div className="w-full flex-1 flex items-end">
+                    <div
+                      className={`w-full rounded-t-xl transition-all duration-500 ${
+                        day.minutes > 0
+                          ? "bg-indigo-600 dark:bg-indigo-500"
+                          : "bg-slate-100 dark:bg-slate-800"
+                      }`}
+                      style={{ height: `${heightPct}%` }}
+                    />
+                  </div>
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    {day.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Skill Accuracy Breakdown */}
+        <section className="lg:col-span-6 rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                Tỷ lệ đúng theo kỹ năng
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Tổng hợp từ bài Placement Test và các bài tập Active Recall
+              </p>
+            </div>
+            <Award className="h-5 w-5 text-amber-500" />
+          </div>
+
+          <div className="space-y-4">
+            {(
+              ["listening", "reading", "vocabulary", "grammar"] as StudySkill[]
+            ).map((skill) => {
+              const stat = isReady
+                ? state.skillStats[skill]
+                : { correct: 0, total: 0 };
+              const pct =
+                stat.total > 0
+                  ? Math.round((stat.correct / stat.total) * 100)
+                  : 0;
+              return (
+                <div key={skill} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs sm:text-sm font-semibold">
+                    <span className="text-slate-700 dark:text-slate-200">
+                      {SKILL_LABELS[skill]}
+                    </span>
+                    <span className="text-slate-600 dark:text-slate-400">
+                      {stat.total > 0 ? (
+                        <>
+                          <strong className="text-slate-900 dark:text-white">
+                            {pct}%
+                          </strong>{" "}
+                          ({stat.correct}/{stat.total} câu)
+                        </>
+                      ) : (
+                        "Chưa có dữ liệu"
+                      )}
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-500"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <Link
+              href="/review"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            >
+              <Repeat className="h-3.5 w-3.5" />
+              Mở trang Ôn tập SRS
+            </Link>
+            <Link
+              href="/placement-test"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+            >
+              <Target className="h-3.5 w-3.5" />
+              Test trình độ CEFR
+            </Link>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

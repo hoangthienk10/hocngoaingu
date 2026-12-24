@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
-import { RoadmapManager } from "@/components/RoadmapManager";
-import { getAllTopics } from "@/lib/vocabulary";
+import { RoadmapListClient } from "@/components/RoadmapListClient";
+import { getAllLessons, getAllTracks } from "@/lib/content";
 
 export const metadata: Metadata = {
-  title: "Lộ trình học tập cá nhân — LingoFlip",
+  title: "Lộ trình tự học theo mục tiêu — LingoFlip",
   description:
-    "Tự thiết kế lộ trình học tiếng Anh riêng, chọn thứ tự chủ đề ưu tiên, mục tiêu điểm Mini Quiz và theo dõi tiến độ tự động.",
+    "Chọn lộ trình tiếng Anh theo mục tiêu: Giao tiếp công sở B1, Nền tảng giao tiếp A2 và theo dõi tiến độ từng chặng.",
 };
 
 export default function RoadmapPage() {
-  const topics = getAllTopics();
-  return <RoadmapManager topics={topics} />;
+  const tracks = getAllTracks();
+  const lessons = getAllLessons();
+  return <RoadmapListClient tracks={tracks} lessons={lessons} />;
 }

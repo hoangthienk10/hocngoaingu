@@ -1,23 +1,25 @@
-# LingoFlip — Website Học Từ Vựng Tiếng Anh (Next.js App Router + Tailwind CSS)
+# LingoFlip — English Self-Study Web App (MVP)
 
-Website học từ vựng tiếng Anh hiện đại, hỗ trợ tối ưu trên cả điện thoại và máy tính với đầy đủ tính năng:
+Ứng dụng web tự học tiếng Anh theo ngữ cảnh thực tế, xây dựng bằng **Next.js (App Router)**, **TypeScript** và **Tailwind CSS v4** — tối ưu mobile-first, hỗ trợ **Dark Mode**, **Guest Mode** và tách biệt hoàn toàn lớp dữ liệu bài học để sẵn sàng kết nối CMS / SRS backend về sau.
 
-- **Trang chủ chủ đề từ vựng**: Giao tiếp hàng ngày, Tiếng Anh Công sở, Tiếng Anh Du lịch.
-- **Tài khoản học viên & Trang cá nhân riêng (`/auth`, `/profile`)**:
-  - Đăng ký / đăng nhập tài khoản học viên (băm mật khẩu SHA-256 + salt bằng Web Crypto API).
-  - Tách biệt hoàn toàn tiến độ học tập, chuỗi ngày học (streak), mục tiêu hàng ngày và lịch sử Quiz theo từng tài khoản.
-  - Chỉnh sửa hồ sơ cá nhân (tên hiển thị, trình độ, mục tiêu từ/ngày, bio, màu đại diện).
-- **Lộ trình học tập cá nhân (`/roadmap`)**:
-  - Chọn mẫu gợi ý 1 chạm hoặc tự thiết kế lộ trình: đặt mục tiêu, thời lượng, sắp xếp thứ tự chủ đề ưu tiên, chọn ngưỡng điểm Quiz và thêm nhiệm vụ thực hành tự tạo.
-  - Tự động đồng bộ tiến độ Flashcard và Mini Quiz vào từng chặng của lộ trình.
-  - Hiển thị ngay lộ trình đang học và bước tiếp theo trên Trang chủ & Trang cá nhân.
-- **Flashcard 3D lật thẻ**:
-  - Mặt trước: Từ vựng, loại từ, phiên âm IPA và nút phát âm chuẩn bằng **Web Speech API** (tốc độ thường và tốc độ chậm `0.7x`).
-  - Mặt sau: Nghĩa tiếng Việt, câu ví dụ tiếng Anh (kèm nút nghe phát âm) và bản dịch tiếng Việt.
-- **Mini Quiz trắc nghiệm 4 đáp án**: Kiểm tra trí nhớ cuối mỗi bài học (Anh → Việt / Việt → Anh), phản hồi tức thì, tính điểm và lưu kỷ lục.
-- **Dữ liệu JSON tách riêng**: Dễ dàng chỉnh sửa hoặc thêm chủ đề/từ mới tại `src/data/vocabulary.json`.
+## Sitemap & Tính năng chính
 
-## Chạy ứng dụng trên máy
+- `/` — Trang chủ (Hero 1 câu định vị + CTA "Làm test 3 phút" & "Học thử miễn phí", 3 bước Chẩn đoán → Luyện ngữ cảnh → Nhớ lâu, preview chủ đề + audio nghe thử, khối minh bạch tách biệt khu vực ưu đãi).
+- `/placement-test` — Bài test 15 câu (Từ vựng, Ngữ pháp, Đọc, Nghe ngắn), ước lượng trình độ CEFR (A1–C1), điểm mạnh/yếu và CTA vào lộ trình gợi ý.
+- `/roadmap` & `/roadmap/[track-slug]` — Lộ trình học theo mục tiêu (Giao tiếp công sở B1, Nền tảng giao tiếp A2) cùng chi tiết từng chặng và danh sách bài theo thứ tự.
+- `/lessons` & `/lessons/[lesson-slug]` — Thư viện bài học lọc theo Level / Kỹ năng / Chủ đề; trang học gồm Audio player (0.8x/1.0x + Web Speech API fallback), transcript đồng bộ theo câu với Click-to-Lookup (IPA + nghĩa + lưu sổ tay), Từ vựng/Cấu trúc trọng tâm và Active Recall (Trắc nghiệm, Điền từ, Sắp xếp câu).
+- `/review` — 2 tab **Flashcard** (Quên / Mơ hồ / Nhớ) và **Câu sai gần đây** (làm lại trực tiếp), có empty state dẫn về `/lessons`.
+- `/dashboard` — Streak ngày học, biểu đồ số phút luyện 7 ngày, tỷ lệ đúng theo từng kỹ năng và card **"Đang học dở"** mở đúng bài.
+- `/pricing` & `/about` — Bảng gói Freemium minh bạch và quy chuẩn phương pháp biên soạn / tách bạch đối tác.
+- `/auth/login`, `/auth/register`, `/profile` — Khung xác thực tách riêng sẵn sàng kết nối Auth backend, hỗ trợ chuyển dữ liệu Guest Mode sang tài khoản mới.
+
+## Cách thêm bài học mới vào lớp dữ liệu JSON
+
+1. Mở `src/data/lessons.json` và thêm một đối tượng `Lesson` mới vào mảng `lessons` (gồm `slug`, `title`, `trackSlug`, `level`, `skills`, `transcript`, `glossary`, `keyItems`, `exercises`).
+2. Nếu có file MP3 thu âm thật, đặt vào `public/audio/<slug>.mp3` và gán `"audio": { "src": "/audio/<slug>.mp3", ... }`. Nếu để `"src": null`, trình phát tự động dùng Web Speech API theo từng câu.
+3. Gắn `slug` của bài mới vào mảng `lessonSlugs` của chặng tương ứng trong `src/data/tracks.json`.
+
+## Chạy ứng dụng
 
 ```bash
 npm install
@@ -25,22 +27,3 @@ npm run dev
 ```
 
 Mở trình duyệt tại `http://localhost:3000`.
-
-## Thêm hoặc sửa từ vựng
-
-Mở file `src/data/vocabulary.json` và thêm từ mới vào mảng `words` của bất kỳ chủ đề nào, hoặc thêm một đối tượng chủ đề mới vào mảng `topics`:
-
-```json
-{
-  "id": "gt-11",
-  "word": "Eloquent",
-  "phonetic": "/ˈel.ə.kwənt/",
-  "partOfSpeech": "adjective",
-  "meaning": "Lưu loát, có tài hùng biện",
-  "exampleEn": "She gave an eloquent speech at the wedding.",
-  "exampleVi": "Cô ấy đã có một bài phát biểu đầy cuốn hút tại đám cưới."
-}
-```
-
-Màu chủ đề (`color`) hỗ trợ: `indigo`, `violet`, `emerald`, `amber`, `rose`, `sky`.
-Icon chủ đề (`icon`) hỗ trợ: `message`, `briefcase`, `plane`, `book`, `globe`, `sparkles`.

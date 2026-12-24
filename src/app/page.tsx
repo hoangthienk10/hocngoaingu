@@ -1,8 +1,16 @@
-import { HomeDashboard } from "@/components/HomeDashboard";
-import { getAllTopics } from "@/lib/vocabulary";
+import { LandingPage } from "@/components/LandingPage";
+import { getAllLessons, getAllTracks } from "@/lib/content";
 
 export default function HomePage() {
-  const topics = getAllTopics();
+  const tracks = getAllTracks();
+  const lessons = getAllLessons();
+  const sampleAudioLesson = lessons[0];
 
-  return <HomeDashboard topics={topics} />;
+  return (
+    <LandingPage
+      tracks={tracks}
+      previewLessons={lessons}
+      sampleAudioLesson={sampleAudioLesson}
+    />
+  );
 }

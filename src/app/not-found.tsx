@@ -4,15 +4,15 @@ import { ArrowLeft, BookX } from "lucide-react";
 export default function NotFound() {
   return (
     <div className="mx-auto max-w-lg px-4 py-20 text-center space-y-5">
-      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
+      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
         <BookX className="h-8 w-8" />
       </div>
-      <h1 className="text-2xl font-extrabold text-slate-900">
-        Không tìm thấy chủ đề này
+      <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+        Không tìm thấy trang này
       </h1>
-      <p className="text-sm text-slate-600">
-        Chủ đề bạn đang tìm kiếm không tồn tại hoặc đã được thay đổi trong file
-        dữ liệu từ vựng.
+      <p className="text-sm text-slate-600 dark:text-slate-400">
+        Đường dẫn hoặc bài học bạn đang truy cập không tồn tại hoặc đã được thay
+        đổi trong kho dữ liệu.
       </p>
       <Link
         href="/"
