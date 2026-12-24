@@ -1,14 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
 import type { LearningProgress, TopicProgress, VocabTopic } from "@/types/vocab";
 
-const STORAGE_KEY = "lingoflip_progress_v1";
+const LEGACY_STORAGE_KEY = "lingoflip_progress_v1";
 const SYNC_EVENT = "lingoflip-progress-updated";
 
 const EMPTY_PROGRESS: LearningProgress = {
   version: 1,
   topics: {},
+  dailyActivity: {},
 };
 
 const EMPTY_TOPIC_PROGRESS: TopicProgress = {
@@ -20,17 +22,43 @@ const EMPTY_TOPIC_PROGRESS: TopicProgress = {
   lastStudiedAt: null,
 };
 
-function readProgressFromStorage(): LearningProgress {
+function getTodayKey(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function getStorageKey(scope: string): string {
+  return `${LEGACY_STORAGE_KEY}:${scope}`;
+}
+
+function readProgressFromStorage(scope: string): LearningProgress {
   if (typeof window === "undefined") return EMPTY_PROGRESS;
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const key = getStorageKey(scope);
+    let raw = window.localStorage.getItem(key);
+
+    // Seamless fallback for existing guest progress saved before multi-user update
+    if (!raw && scope === "guest") {
+      raw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (raw) {
+        window.localStorage.setItem(key, raw);
+      }
+    }
+
     if (!raw) return EMPTY_PROGRESS;
     const parsed = JSON.parse(raw) as Partial<LearningProgress>;
     if (parsed && parsed.version === 1 && parsed.topics && typeof parsed.topics === "object") {
       return {
         version: 1,
         topics: parsed.topics,
+        dailyActivity:
+          parsed.dailyActivity && typeof parsed.dailyActivity === "object"
+            ? parsed.dailyActivity
+            : {},
       };
     }
   } catch {
@@ -40,26 +68,52 @@ function readProgressFromStorage(): LearningProgress {
   return EMPTY_PROGRESS;
 }
 
-function writeProgressToStorage(next: LearningProgress): void {
+function writeProgressToStorage(scope: string, next: LearningProgress): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(getStorageKey(scope), JSON.stringify(next));
     window.dispatchEvent(new Event(SYNC_EVENT));
   } catch {
     // Ignore storage quota or private-mode errors
   }
 }
 
+function computeStreakDays(dailyActivity: Record<string, number>): number {
+  let streak = 0;
+  const cursor = new Date();
+
+  for (let i = 0; i < 365; i += 1) {
+    const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(
+      2,
+      "0"
+    )}-${String(cursor.getDate()).padStart(2, "0")}`;
+    const count = dailyActivity[key] ?? 0;
+
+    if (count > 0) {
+      streak += 1;
+    } else if (i > 0) {
+      break;
+    }
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  return streak;
+}
+
 export function useLearningProgress() {
+  const { user, isAuthReady } = useAuth();
+  const scope = user ? user.id : "guest";
+
   const [progress, setProgress] = useState<LearningProgress>(EMPTY_PROGRESS);
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
-    setProgress(readProgressFromStorage());
+    if (!isAuthReady) return;
+    setProgress(readProgressFromStorage(scope));
     setIsHydrated(true);
 
     const handleSync = () => {
-      setProgress(readProgressFromStorage());
+      setProgress(readProgressFromStorage(scope));
     };
 
     window.addEventListener("storage", handleSync);
@@ -68,16 +122,16 @@ export function useLearningProgress() {
       window.removeEventListener("storage", handleSync);
       window.removeEventListener(SYNC_EVENT, handleSync);
     };
-  }, []);
+  }, [scope, isAuthReady]);
 
   const updateProgress = useCallback(
     (updater: (current: LearningProgress) => LearningProgress) => {
-      const current = readProgressFromStorage();
+      const current = readProgressFromStorage(scope);
       const next = updater(current);
       setProgress(next);
-      writeProgressToStorage(next);
+      writeProgressToStorage(scope, next);
     },
-    []
+    [scope]
   );
 
   const toggleWordLearned = useCallback(
@@ -89,6 +143,15 @@ export function useLearningProgress() {
           ? prevTopic.learnedWordIds.filter((id) => id !== wordId)
           : [...prevTopic.learnedWordIds, wordId];
 
+        const todayKey = getTodayKey();
+        const prevActivity = current.dailyActivity ?? {};
+        const nextDailyActivity = exists
+          ? prevActivity
+          : {
+              ...prevActivity,
+              [todayKey]: (prevActivity[todayKey] ?? 0) + 1,
+            };
+
         return {
           ...current,
           topics: {
@@ -99,6 +162,7 @@ export function useLearningProgress() {
               lastStudiedAt: new Date().toISOString(),
             },
           },
+          dailyActivity: nextDailyActivity,
         };
       });
     },
@@ -116,6 +180,15 @@ export function useLearningProgress() {
           ? [...prevTopic.learnedWordIds, wordId]
           : prevTopic.learnedWordIds.filter((id) => id !== wordId);
 
+        const todayKey = getTodayKey();
+        const prevActivity = current.dailyActivity ?? {};
+        const nextDailyActivity = learned
+          ? {
+              ...prevActivity,
+              [todayKey]: (prevActivity[todayKey] ?? 0) + 1,
+            }
+          : prevActivity;
+
         return {
           ...current,
           topics: {
@@ -126,6 +199,7 @@ export function useLearningProgress() {
               lastStudiedAt: new Date().toISOString(),
             },
           },
+          dailyActivity: nextDailyActivity,
         };
       });
     },
@@ -135,7 +209,7 @@ export function useLearningProgress() {
   const recordQuizResult = useCallback(
     (topicId: string, score: number, total: number): { isNewRecord: boolean } => {
       const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
-      const current = readProgressFromStorage();
+      const current = readProgressFromStorage(scope);
       const prevTopic = current.topics[topicId] ?? EMPTY_TOPIC_PROGRESS;
 
       const isNewRecord =
@@ -152,25 +226,32 @@ export function useLearningProgress() {
         lastStudiedAt: new Date().toISOString(),
       };
 
+      const todayKey = getTodayKey();
+      const prevActivity = current.dailyActivity ?? {};
+
       const next: LearningProgress = {
         ...current,
         topics: {
           ...current.topics,
           [topicId]: nextTopic,
         },
+        dailyActivity: {
+          ...prevActivity,
+          [todayKey]: (prevActivity[todayKey] ?? 0) + 1,
+        },
       };
 
       setProgress(next);
-      writeProgressToStorage(next);
+      writeProgressToStorage(scope, next);
       return { isNewRecord };
     },
-    []
+    [scope]
   );
 
   const resetAllProgress = useCallback(() => {
     setProgress(EMPTY_PROGRESS);
-    writeProgressToStorage(EMPTY_PROGRESS);
-  }, []);
+    writeProgressToStorage(scope, EMPTY_PROGRESS);
+  }, [scope]);
 
   const getTopicStats = useCallback(
     (topic: VocabTopic) => {
@@ -221,6 +302,10 @@ export function useLearningProgress() {
       const averageBestScore =
         topicsWithQuiz > 0 ? Math.round(bestQuizAvgSum / topicsWithQuiz) : 0;
 
+      const dailyActivity = progress.dailyActivity ?? {};
+      const todayActivityCount = dailyActivity[getTodayKey()] ?? 0;
+      const streakDays = computeStreakDays(dailyActivity);
+
       return {
         totalWords,
         totalLearned,
@@ -228,13 +313,16 @@ export function useLearningProgress() {
         completedQuizzes,
         topicsWithQuiz,
         averageBestScore,
+        todayActivityCount,
+        streakDays,
       };
     },
-    [getTopicStats]
+    [getTopicStats, progress.dailyActivity]
   );
 
   return {
     progress,
+    scope,
     isHydrated,
     toggleWordLearned,
     setWordLearned,

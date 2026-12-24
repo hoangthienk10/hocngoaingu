@@ -8,14 +8,19 @@ import {
   BookOpen,
   Brain,
   CheckCircle2,
+  Compass,
   Layers,
   RotateCcw,
   Sparkles,
   Trophy,
+  User,
+  UserPlus,
   Volume2,
 } from "lucide-react";
 import { TopicIcon } from "@/components/TopicIcon";
+import { useAuth } from "@/context/AuthContext";
 import { useLearningProgress } from "@/hooks/use-learning-progress";
+import { evaluateRoadmap, useRoadmaps } from "@/hooks/use-roadmaps";
 import { getTopicTheme } from "@/lib/topic-theme";
 import type { VocabTopic } from "@/types/vocab";
 
@@ -24,11 +29,17 @@ interface HomeDashboardProps {
 }
 
 export function HomeDashboard({ topics }: HomeDashboardProps) {
+  const { user, isAuthReady } = useAuth();
   const { isHydrated, getTopicStats, getOverallStats, resetAllProgress } =
     useLearningProgress();
+  const { activeRoadmap } = useRoadmaps();
   const [confirmReset, setConfirmReset] = useState(false);
 
   const overall = getOverallStats(topics);
+  const evaluatedRoadmap =
+    user && activeRoadmap
+      ? evaluateRoadmap(activeRoadmap, topics, getTopicStats)
+      : null;
 
   const handleConfirmReset = () => {
     resetAllProgress();
@@ -36,7 +47,7 @@ export function HomeDashboard({ topics }: HomeDashboardProps) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12 space-y-10">
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12 space-y-8 sm:space-y-10">
       {/* Hero & Progress Overview */}
       <section className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white p-6 sm:p-10 shadow-sm">
         <div
@@ -52,7 +63,11 @@ export function HomeDashboard({ topics }: HomeDashboardProps) {
           <div className="max-w-2xl space-y-4">
             <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200/80 bg-indigo-50/80 px-3.5 py-1 text-xs sm:text-sm font-semibold text-indigo-700">
               <Sparkles className="h-3.5 w-3.5" />
-              <span>Học qua Flashcard 3D • Phát âm chuẩn • Mini Quiz</span>
+              <span>
+                {isAuthReady && user
+                  ? `Chào mừng trở lại, ${user.name}!`
+                  : "Học qua Flashcard 3D • Phát âm chuẩn • Mini Quiz"}
+              </span>
             </div>
 
             <h1 className="text-3xl sm:text-4xl lg:text-[2.65rem] font-extrabold tracking-tight text-slate-900 leading-[1.15]">
@@ -67,13 +82,60 @@ export function HomeDashboard({ topics }: HomeDashboardProps) {
               IPA, nghe phát âm trực tiếp trên trình duyệt và củng cố trí nhớ
               ngay với Mini Quiz 4 đáp án.
             </p>
+
+            {/* Quick Personal Actions */}
+            {isAuthReady && (
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                {user ? (
+                  <>
+                    <Link
+                      href="/roadmap"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 transition-colors"
+                    >
+                      <Compass className="h-4 w-4" />
+                      <span>
+                        {evaluatedRoadmap
+                          ? "Xem lộ trình của tôi"
+                          : "Tạo lộ trình học riêng"}
+                      </span>
+                    </Link>
+                    <Link
+                      href="/profile"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      <User className="h-4 w-4 text-slate-500" />
+                      <span>Trang cá nhân</span>
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      href="/auth?tab=register"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 transition-colors"
+                    >
+                      <UserPlus className="h-4 w-4" />
+                      <span>Tạo tài khoản &amp; lộ trình riêng</span>
+                    </Link>
+                    <Link
+                      href="/roadmap"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                    >
+                      <Compass className="h-4 w-4 text-slate-500" />
+                      <span>Khám phá mẫu lộ trình</span>
+                    </Link>
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Stats Dashboard Card */}
           <div className="w-full lg:w-[370px] shrink-0 rounded-2xl border border-slate-200/90 bg-slate-50/85 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Tiến độ của bạn
+                {isAuthReady && user
+                  ? `Tiến độ • ${user.name}`
+                  : "Tiến độ của bạn"}
               </span>
               {isHydrated &&
                 (overall.totalLearned > 0 || overall.completedQuizzes > 0) && (
@@ -159,6 +221,60 @@ export function HomeDashboard({ topics }: HomeDashboardProps) {
         </div>
       </section>
 
+      {/* Active Personal Roadmap Spotlight (when logged in and has a roadmap) */}
+      {isAuthReady && evaluatedRoadmap && (
+        <section className="rounded-3xl border border-indigo-200/90 bg-gradient-to-r from-indigo-50/70 via-white to-violet-50/60 p-5 sm:p-6 shadow-xs">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1.5 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                  <Compass className="h-3 w-3" />
+                  Lộ trình đang học
+                </span>
+                <span className="text-xs font-bold text-indigo-700">
+                  {evaluatedRoadmap.completedCount}/{evaluatedRoadmap.totalSteps}{" "}
+                  chặng ({evaluatedRoadmap.overallPercent}%)
+                </span>
+              </div>
+              <h2 className="text-lg font-extrabold text-slate-900 truncate">
+                {evaluatedRoadmap.roadmap.title}
+              </h2>
+              {evaluatedRoadmap.nextStep ? (
+                <p className="text-xs sm:text-sm text-slate-600">
+                  <span className="font-semibold text-slate-800">
+                    Bước tiếp theo:
+                  </span>{" "}
+                  {evaluatedRoadmap.nextStep.step.title} (
+                  {evaluatedRoadmap.nextStep.statusLabel})
+                </p>
+              ) : (
+                <p className="text-xs sm:text-sm font-semibold text-emerald-700">
+                  Bạn đã hoàn thành toàn bộ lộ trình này!
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              {evaluatedRoadmap.nextStep?.actionHref && (
+                <Link
+                  href={evaluatedRoadmap.nextStep.actionHref}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-indigo-700 transition-colors"
+                >
+                  <span>Học chặng tiếp theo</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              )}
+              <Link
+                href="/roadmap"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                Chi tiết
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Topic Cards Grid */}
       <section className="space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
@@ -187,7 +303,9 @@ export function HomeDashboard({ topics }: HomeDashboardProps) {
                 className={`group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${theme.borderAccent}`}
               >
                 {/* Top color bar */}
-                <div className={`h-1.5 w-full bg-gradient-to-r ${theme.gradient}`} />
+                <div
+                  className={`h-1.5 w-full bg-gradient-to-r ${theme.gradient}`}
+                />
 
                 <div className="flex flex-1 flex-col p-6">
                   {/* Icon + Badges */}
@@ -230,7 +348,9 @@ export function HomeDashboard({ topics }: HomeDashboardProps) {
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
                           Đã thuộc {learnedCount}/{stats.totalWords} từ
                         </span>
-                        <span className="text-slate-800">{learnedPercentage}%</span>
+                        <span className="text-slate-800">
+                          {learnedPercentage}%
+                        </span>
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                         <div
@@ -304,15 +424,15 @@ export function HomeDashboard({ topics }: HomeDashboardProps) {
 
         <div className="flex items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-5">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
-            <Brain className="h-5 w-5" />
+            <Compass className="h-5 w-5" />
           </div>
           <div>
             <h3 className="text-sm font-bold text-slate-900">
-              Mini Quiz nhớ sâu
+              Lộ trình học cá nhân hóa
             </h3>
             <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-              Trắc nghiệm 4 đáp án ngẫu nhiên cuối mỗi bài học, phản hồi tức thì
-              và lưu kỷ lục điểm cao nhất.
+              Tạo tài khoản riêng, tự chọn thứ tự chủ đề, đặt mục tiêu điểm Quiz
+              và theo dõi từng chặng học tự động.
             </p>
           </div>
         </div>

@@ -45,4 +45,5 @@ export interface TopicProgress {
 export interface LearningProgress {
   version: 1;
   topics: Record<string, TopicProgress>;
+  dailyActivity?: Record<string, number>;
 }
