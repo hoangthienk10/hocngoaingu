@@ -2,9 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
+import {
+  getBaselineScoreForCefr,
+  getCefrLevelFromScore,
+} from "@/lib/content";
 import { generateRandomId } from "@/lib/crypto";
 import { trackEvent } from "@/lib/telemetry";
 import type {
+  CefrLevel,
   Lesson,
   PlacementResult,
   SavedVocabItem,
@@ -25,6 +30,8 @@ const EMPTY_STATE: StudyState = {
   notebook: [],
   wrongAnswers: [],
   dailyMinutes: {},
+  dailyCheckHistory: {},
+  xp: 0,
   skillStats: {
     listening: { correct: 0, total: 0 },
     reading: { correct: 0, total: 0 },
@@ -34,7 +41,7 @@ const EMPTY_STATE: StudyState = {
   reviewSessionsCompleted: 0,
 };
 
-function getDateKey(date = new Date()): string {
+export function getTodayDateKey(date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
@@ -45,7 +52,7 @@ function getStorageKey(scope: string): string {
   return `${STUDY_STORAGE_PREFIX}:${scope}`;
 }
 
-function readStudyState(scope: string): StudyState {
+export function readStudyStateForScope(scope: string): StudyState {
   if (typeof window === "undefined") return EMPTY_STATE;
   try {
     const raw = window.localStorage.getItem(getStorageKey(scope));
@@ -61,6 +68,8 @@ function readStudyState(scope: string): StudyState {
           ? parsed.wrongAnswers
           : [],
         dailyMinutes: parsed.dailyMinutes ?? {},
+        dailyCheckHistory: parsed.dailyCheckHistory ?? {},
+        xp: typeof parsed.xp === "number" ? parsed.xp : 0,
         skillStats: {
           ...EMPTY_STATE.skillStats,
           ...(parsed.skillStats ?? {}),
@@ -89,11 +98,11 @@ function addDaysIso(days: number): string {
   return dt.toISOString();
 }
 
-function computeStreak(dailyMinutes: Record<string, number>): number {
+export function computeStreak(dailyMinutes: Record<string, number>): number {
   let streak = 0;
   const cursor = new Date();
   for (let i = 0; i < 365; i += 1) {
-    const key = getDateKey(cursor);
+    const key = getTodayDateKey(cursor);
     if ((dailyMinutes[key] ?? 0) > 0) {
       streak += 1;
     } else if (i > 0) {
@@ -102,6 +111,55 @@ function computeStreak(dailyMinutes: Record<string, number>): number {
     cursor.setDate(cursor.getDate() - 1);
   }
   return streak;
+}
+
+export function computeCefrProgression(state: StudyState): {
+  baselineCefr: CefrLevel;
+  baselineScore: number;
+  currentCefr: CefrLevel;
+  currentScore: number;
+  scoreGain: number;
+  hasImprovedLevel: boolean;
+} {
+  const baselineCefr: CefrLevel = state.placementResult?.estimatedCefr ?? "A1";
+  const baselineScore =
+    state.placementResult?.baselineScore ??
+    getBaselineScoreForCefr(baselineCefr);
+
+  const passedLessonsCount = Object.values(state.lessons).filter(
+    (l) => l.passedTest || l.completed
+  ).length;
+  const dailyCheckCount = Object.keys(state.dailyCheckHistory ?? {}).length;
+
+  const totalAttempts = Object.values(state.skillStats).reduce(
+    (sum, s) => sum + s.total,
+    0
+  );
+  const totalCorrect = Object.values(state.skillStats).reduce(
+    (sum, s) => sum + s.correct,
+    0
+  );
+  const accuracyBonus =
+    totalAttempts >= 5 ? Math.round((totalCorrect / totalAttempts) * 40) : 0;
+
+  const earnedGain =
+    passedLessonsCount * 55 +
+    dailyCheckCount * 20 +
+    state.reviewSessionsCompleted * 15 +
+    accuracyBonus;
+
+  const currentScore = Math.min(1000, baselineScore + earnedGain);
+  const currentCefr = getCefrLevelFromScore(currentScore);
+  const order: CefrLevel[] = ["A1", "A2", "B1", "B2", "C1"];
+
+  return {
+    baselineCefr,
+    baselineScore,
+    currentCefr,
+    currentScore,
+    scoreGain: currentScore - baselineScore,
+    hasImprovedLevel: order.indexOf(currentCefr) > order.indexOf(baselineCefr),
+  };
 }
 
 export function useStudyStore() {
@@ -114,10 +172,10 @@ export function useStudyStore() {
 
   useEffect(() => {
     if (!isAuthReady) return;
-    setState(readStudyState(scope));
+    setState(readStudyStateForScope(scope));
     setIsReady(true);
 
-    const handleSync = () => setState(readStudyState(scope));
+    const handleSync = () => setState(readStudyStateForScope(scope));
     window.addEventListener("storage", handleSync);
     window.addEventListener(STUDY_SYNC_EVENT, handleSync);
     return () => {
@@ -128,7 +186,7 @@ export function useStudyStore() {
 
   const updateState = useCallback(
     (updater: (current: StudyState) => StudyState) => {
-      const current = readStudyState(scope);
+      const current = readStudyStateForScope(scope);
       const next = updater(current);
       setState(next);
       writeStudyState(scope, next);
@@ -138,10 +196,11 @@ export function useStudyStore() {
 
   const savePlacementResult = useCallback(
     (result: PlacementResult) => {
-      const todayKey = getDateKey();
+      const todayKey = getTodayDateKey();
       updateState((prev) => ({
         ...prev,
         placementResult: result,
+        xp: prev.xp + 50,
         dailyMinutes: {
           ...prev.dailyMinutes,
           [todayKey]: (prev.dailyMinutes[todayKey] ?? 0) + 3,
@@ -206,6 +265,8 @@ export function useStudyStore() {
               : {
                   slug: lessonSlug,
                   completed: false,
+                  passedTest: false,
+                  bestQuizPercent: 0,
                   completedAt: null,
                   lastOpenedAt: new Date().toISOString(),
                   quizCorrect: 0,
@@ -219,27 +280,45 @@ export function useStudyStore() {
     [updateState]
   );
 
-  const completeLesson = useCallback(
-    (lesson: Lesson, quizCorrect: number, quizTotal: number) => {
-      const todayKey = getDateKey();
+  const submitLessonMasteryTest = useCallback(
+    (
+      lesson: Lesson,
+      quizCorrect: number,
+      quizTotal: number
+    ): { passed: boolean; percent: number; xpEarned: number } => {
+      const percent =
+        quizTotal > 0 ? Math.round((quizCorrect / quizTotal) * 100) : 0;
+      const passThreshold = lesson.passScorePercent || 70;
+      const passed = percent >= passThreshold;
+      const todayKey = getTodayDateKey();
       const nowIso = new Date().toISOString();
-      const quizAccuracy =
-        quizTotal > 0 ? Math.round((quizCorrect / quizTotal) * 100) : 100;
+
+      let xpEarned = 0;
 
       updateState((prev) => {
         const existing = prev.lessons[lesson.slug];
-        const alreadyLogged = existing?.completed ?? false;
-        const addedMinutes = alreadyLogged ? 2 : lesson.durationMinutes;
+        const wasAlreadyPassed = existing?.passedTest ?? false;
+        xpEarned = passed ? (wasAlreadyPassed ? 25 : 100) : 10;
+        const addedMinutes = wasAlreadyPassed ? 3 : lesson.durationMinutes;
 
         return {
           ...prev,
-          lastActiveLessonSlug: lesson.nextLessonSlug ?? lesson.slug,
+          xp: prev.xp + xpEarned,
+          lastActiveLessonSlug:
+            passed && lesson.nextLessonSlug
+              ? lesson.nextLessonSlug
+              : lesson.slug,
           lessons: {
             ...prev.lessons,
             [lesson.slug]: {
               slug: lesson.slug,
-              completed: true,
-              completedAt: existing?.completedAt ?? nowIso,
+              completed: passed || (existing?.completed ?? false),
+              passedTest: passed || wasAlreadyPassed,
+              bestQuizPercent: Math.max(existing?.bestQuizPercent ?? 0, percent),
+              completedAt:
+                passed && !existing?.completedAt
+                  ? nowIso
+                  : existing?.completedAt ?? null,
               lastOpenedAt: nowIso,
               quizCorrect: Math.max(existing?.quizCorrect ?? 0, quizCorrect),
               quizTotal: Math.max(existing?.quizTotal ?? 0, quizTotal),
@@ -253,16 +332,64 @@ export function useStudyStore() {
         };
       });
 
-      trackEvent("lesson_completed", {
-        lessonSlug: lesson.slug,
-        trackSlug: lesson.trackSlug,
-        level: lesson.level,
-        durationMinutes: lesson.durationMinutes,
-        quizAccuracy,
-        isGuest,
-      });
+      if (passed) {
+        trackEvent("lesson_completed", {
+          lessonSlug: lesson.slug,
+          trackSlug: lesson.trackSlug,
+          level: lesson.level,
+          durationMinutes: lesson.durationMinutes,
+          quizAccuracy: percent,
+          isGuest,
+        });
+      }
+
+      return { passed, percent, xpEarned };
     },
     [isGuest, updateState]
+  );
+
+  const isLessonUnlocked = useCallback(
+    (lesson: Lesson, allLessons: Lesson[]): boolean => {
+      if (user?.role === "admin") return true;
+      if (lesson.orderInTrack <= 1 || lesson.isFreePreview) return true;
+
+      const trackLessons = allLessons
+        .filter((l) => l.trackSlug === lesson.trackSlug)
+        .sort((a, b) => a.orderInTrack - b.orderInTrack);
+
+      const idx = trackLessons.findIndex((l) => l.slug === lesson.slug);
+      if (idx <= 0) return true;
+
+      const previousLesson = trackLessons[idx - 1];
+      const prevRecord = state.lessons[previousLesson.slug];
+      return Boolean(prevRecord?.passedTest || prevRecord?.completed);
+    },
+    [state.lessons, user?.role]
+  );
+
+  const completeDailyCheck = useCallback(
+    (score: number, total: number) => {
+      const todayKey = getTodayDateKey();
+      const nowIso = new Date().toISOString();
+      updateState((prev) => ({
+        ...prev,
+        xp: prev.xp + 30 + score * 5,
+        dailyMinutes: {
+          ...prev.dailyMinutes,
+          [todayKey]: (prev.dailyMinutes[todayKey] ?? 0) + 3,
+        },
+        dailyCheckHistory: {
+          ...(prev.dailyCheckHistory ?? {}),
+          [todayKey]: {
+            dateKey: todayKey,
+            score,
+            total,
+            completedAt: nowIso,
+          },
+        },
+      }));
+    },
+    [updateState]
   );
 
   const recordExerciseOutcome = useCallback(
@@ -317,6 +444,7 @@ export function useStudyStore() {
     (wrongId: string) => {
       updateState((prev) => ({
         ...prev,
+        xp: prev.xp + 10,
         wrongAnswers: prev.wrongAnswers.map((item) =>
           item.id === wrongId ? { ...item, resolved: true } : item
         ),
@@ -423,10 +551,11 @@ export function useStudyStore() {
       vague: number;
       forgot: number;
     }) => {
-      const todayKey = getDateKey();
+      const todayKey = getTodayDateKey();
       const minutes = Math.max(2, Math.round(summary.cardsReviewed * 0.5));
       updateState((prev) => ({
         ...prev,
+        xp: prev.xp + 20,
         reviewSessionsCompleted: prev.reviewSessionsCompleted + 1,
         dailyMinutes: {
           ...prev.dailyMinutes,
@@ -444,6 +573,10 @@ export function useStudyStore() {
 
   const metrics = useMemo(() => {
     const streakDays = computeStreak(state.dailyMinutes);
+    const cefrProgress = computeCefrProgression(state);
+    const todayKey = getTodayDateKey();
+    const todayDailyCheck = state.dailyCheckHistory?.[todayKey] ?? null;
+
     const last7Days: { key: string; label: string; minutes: number }[] = [];
     let weeklyMinutes = 0;
 
@@ -451,7 +584,7 @@ export function useStudyStore() {
     for (let offset = 6; offset >= 0; offset -= 1) {
       const d = new Date();
       d.setDate(d.getDate() - offset);
-      const key = getDateKey(d);
+      const key = getTodayDateKey(d);
       const mins = state.dailyMinutes[key] ?? 0;
       weeklyMinutes += mins;
       last7Days.push({
@@ -462,7 +595,7 @@ export function useStudyStore() {
     }
 
     const completedLessonCount = Object.values(state.lessons).filter(
-      (l) => l.completed
+      (l) => l.passedTest || l.completed
     ).length;
 
     const unresolvedWrongCount = state.wrongAnswers.filter(
@@ -475,8 +608,12 @@ export function useStudyStore() {
       last7Days,
       completedLessonCount,
       unresolvedWrongCount,
+      cefrProgress,
+      todayDailyCheck,
+      isDailyCheckDoneToday: Boolean(todayDailyCheck),
+      xp: state.xp,
     };
-  }, [state.dailyMinutes, state.lessons, state.wrongAnswers]);
+  }, [state]);
 
   return {
     state,
@@ -485,7 +622,9 @@ export function useStudyStore() {
     metrics,
     savePlacementResult,
     markLessonOpened,
-    completeLesson,
+    submitLessonMasteryTest,
+    isLessonUnlocked,
+    completeDailyCheck,
     recordExerciseOutcome,
     resolveWrongAnswer,
     saveToNotebook,

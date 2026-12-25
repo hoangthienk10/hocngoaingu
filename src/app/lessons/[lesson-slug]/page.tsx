@@ -29,9 +29,24 @@ export default async function LessonDetailPage({ params }: LessonPageProps) {
     notFound();
   }
 
+  const allLessons = getAllLessons();
+  const trackLessons = allLessons
+    .filter((l) => l.trackSlug === lesson.trackSlug)
+    .sort((a, b) => a.orderInTrack - b.orderInTrack);
+  const currentIdx = trackLessons.findIndex((l) => l.slug === lesson.slug);
+  const prevLesson = currentIdx > 0 ? trackLessons[currentIdx - 1] : null;
   const nextLesson = lesson.nextLessonSlug
     ? getLessonBySlug(lesson.nextLessonSlug) ?? null
+    : currentIdx >= 0 && currentIdx + 1 < trackLessons.length
+    ? trackLessons[currentIdx + 1]
     : null;
 
-  return <LessonStudioClient lesson={lesson} nextLesson={nextLesson} />;
+  return (
+    <LessonStudioClient
+      lesson={lesson}
+      allLessons={allLessons}
+      nextLesson={nextLesson}
+      prevLesson={prevLesson}
+    />
+  );
 }

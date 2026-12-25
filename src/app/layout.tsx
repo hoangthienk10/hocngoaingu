@@ -61,6 +61,24 @@ export default function RootLayout({
                     Thư viện bài học
                   </Link>
                   <Link
+                    href="/community"
+                    className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                  >
+                    Cộng đồng
+                  </Link>
+                  <Link
+                    href="/leaderboard"
+                    className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                  >
+                    Bảng xếp hạng
+                  </Link>
+                  <Link
+                    href="/admin"
+                    className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                  >
+                    Quản trị
+                  </Link>
+                  <Link
                     href="/pricing"
                     className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
                   >

@@ -1,3 +1,5 @@
+import type { AudienceGroup } from "@/types/user";
+
 export type CefrLevel = "A1" | "A2" | "B1" | "B2" | "C1";
 
 export type StudySkill = "listening" | "reading" | "vocabulary" | "grammar";
@@ -14,10 +16,11 @@ export interface LearningTrack {
   title: string;
   subtitle: string;
   goal: string;
+  audienceGroup: AudienceGroup;
   targetLevel: CefrLevel;
   recommendedFor: CefrLevel[];
   estimatedWeeks: number;
-  color: "indigo" | "emerald" | "violet" | "amber";
+  color: "indigo" | "emerald" | "violet" | "amber" | "sky" | "rose";
   stages: TrackStage[];
 }
 
@@ -73,12 +76,16 @@ export interface Lesson {
   title: string;
   subtitle: string;
   trackSlug: string;
+  audienceGroup: AudienceGroup;
+  orderInTrack: number;
   topic: string;
   level: CefrLevel;
   skills: StudySkill[];
   durationMinutes: number;
+  passScorePercent: number;
   objective: string;
   isFreePreview: boolean;
+  published?: boolean;
   audio: {
     src: string | null;
     durationSec: number;
@@ -123,7 +130,7 @@ export interface SavedVocabItem {
 
 export interface WrongAnswerItem {
   id: string;
-  sourceType: "lesson" | "placement";
+  sourceType: "lesson" | "placement" | "daily_check";
   sourceSlug: string;
   sourceTitle: string;
   exerciseId: string;
@@ -139,24 +146,38 @@ export interface WrongAnswerItem {
 
 export interface PlacementResult {
   estimatedCefr: CefrLevel;
+  baselineScore: number;
   score: number;
   total: number;
   scorePercent: number;
-  skillScores: Record<StudySkill, { correct: number; total: number; percent: number }>;
+  skillScores: Record<
+    StudySkill,
+    { correct: number; total: number; percent: number }
+  >;
   strengths: StudySkill[];
   weaknesses: StudySkill[];
   recommendedTrackSlug: string;
+  audienceGroup?: AudienceGroup;
   completedAt: string;
 }
 
 export interface LessonProgressRecord {
   slug: string;
   completed: boolean;
+  passedTest: boolean;
+  bestQuizPercent: number;
   completedAt: string | null;
   lastOpenedAt: string;
   quizCorrect: number;
   quizTotal: number;
   minutesLogged: number;
+}
+
+export interface DailyCheckRecord {
+  dateKey: string;
+  score: number;
+  total: number;
+  completedAt: string;
 }
 
 export interface StudyState {
@@ -167,6 +188,8 @@ export interface StudyState {
   notebook: SavedVocabItem[];
   wrongAnswers: WrongAnswerItem[];
   dailyMinutes: Record<string, number>;
+  dailyCheckHistory: Record<string, DailyCheckRecord>;
+  xp: number;
   skillStats: Record<StudySkill, { correct: number; total: number }>;
   reviewSessionsCompleted: number;
 }
@@ -177,3 +200,16 @@ export const SKILL_LABELS: Record<StudySkill, string> = {
   vocabulary: "Từ vựng",
   grammar: "Ngữ pháp",
 };
+
+export const CEFR_SCORE_BANDS: {
+  level: CefrLevel;
+  min: number;
+  max: number;
+  label: string;
+}[] = [
+  { level: "A1", min: 0, max: 199, label: "Sơ khởi (A1)" },
+  { level: "A2", min: 200, max: 399, label: "Sơ cấp (A2)" },
+  { level: "B1", min: 400, max: 599, label: "Trung cấp (B1)" },
+  { level: "B2", min: 600, max: 799, label: "Trên trung cấp (B2)" },
+  { level: "C1", min: 800, max: 1000, label: "Nâng cao (C1)" },
+];

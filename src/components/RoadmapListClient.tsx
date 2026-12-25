@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -7,16 +8,31 @@ import {
   Calendar,
   CheckCircle2,
   Compass,
+  GraduationCap,
   Sparkles,
   Target,
 } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { useStudyStore } from "@/hooks/use-study-store";
+import {
+  AUDIENCE_LABELS,
+  AUDIENCE_META,
+  type AudienceGroup,
+} from "@/types/user";
 import type { LearningTrack, Lesson } from "@/types/study";
 
 interface RoadmapListClientProps {
   tracks: LearningTrack[];
   lessons: Lesson[];
 }
+
+const AUDIENCE_LIST: AudienceGroup[] = [
+  "primary",
+  "middle",
+  "high",
+  "university",
+  "working",
+];
 
 const TRACK_COLORS: Record<
   LearningTrack["color"],
@@ -46,12 +62,34 @@ const TRACK_COLORS: Record<
       "bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800",
     button: "bg-amber-600 hover:bg-amber-700 text-white",
   },
+  sky: {
+    bar: "from-sky-500 to-blue-600",
+    badge:
+      "bg-sky-50 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800",
+    button: "bg-sky-600 hover:bg-sky-700 text-white",
+  },
+  rose: {
+    bar: "from-rose-500 to-pink-600",
+    badge:
+      "bg-rose-50 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
+    button: "bg-rose-600 hover:bg-rose-700 text-white",
+  },
 };
 
 export function RoadmapListClient({ tracks, lessons }: RoadmapListClientProps) {
+  const { user } = useAuth();
   const { state, isReady } = useStudyStore();
+  const [selectedAudience, setSelectedAudience] = useState<
+    AudienceGroup | "all"
+  >("all");
+
   const lessonMap = new Map(lessons.map((l) => [l.slug, l]));
   const placement = isReady ? state.placementResult : null;
+
+  const filteredTracks =
+    selectedAudience === "all"
+      ? tracks
+      : tracks.filter((t) => t.audienceGroup === selectedAudience);
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12 space-y-8">
@@ -60,14 +98,15 @@ export function RoadmapListClient({ tracks, lessons }: RoadmapListClientProps) {
         <div className="space-y-2 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
             <Compass className="h-4 w-4" />
-            <span>Lộ trình học theo mục tiêu</span>
+            <span>5 chương trình riêng theo đối tượng học viên</span>
           </div>
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Chọn chặng học đúng với mục tiêu của bạn
+            Lộ trình từ cơ bản đến nâng cao (A1 → C1)
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400">
-            Mỗi lộ trình sắp xếp các bài nghe-đọc theo thứ tự tăng dần độ khó,
-            gắn liền với tình huống thực tế và mục tiêu CEFR rõ ràng.
+            Mỗi nhóm học viên từ Tiểu học, THCS, THPT, Đại học đến Người đi làm
+            đều có giáo trình riêng kèm cơ chế kiểm tra vượt bài để mở khóa từng
+            chặng.
           </p>
         </div>
 
@@ -78,15 +117,45 @@ export function RoadmapListClient({ tracks, lessons }: RoadmapListClientProps) {
           <Target className="h-4 w-4" />
           <span>
             {placement
-              ? `CEFR của bạn: ${placement.estimatedCefr} (Làm lại test)`
-              : "Chưa rõ trình độ? Làm test 3 phút"}
+              ? `CEFR đầu vào: ${placement.estimatedCefr} (Test lại)`
+              : "Test đầu vào CEFR 3 phút"}
           </span>
         </Link>
       </div>
 
+      {/* Audience Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setSelectedAudience("all")}
+          className={`rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+            selectedAudience === "all"
+              ? "bg-slate-900 dark:bg-indigo-600 text-white"
+              : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+          }`}
+        >
+          Tất cả ({tracks.length})
+        </button>
+        {AUDIENCE_LIST.map((group) => (
+          <button
+            key={group}
+            type="button"
+            onClick={() => setSelectedAudience(group)}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+              selectedAudience === group
+                ? "bg-indigo-600 text-white"
+                : "border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+            }`}
+          >
+            <GraduationCap className="h-3.5 w-3.5" />
+            <span>{AUDIENCE_LABELS[group]}</span>
+          </button>
+        ))}
+      </div>
+
       {/* Track Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {tracks.map((track) => {
+        {filteredTracks.map((track) => {
           const colors = TRACK_COLORS[track.color] ?? TRACK_COLORS.indigo;
           const uniqueSlugs = Array.from(
             new Set(track.stages.flatMap((s) => s.lessonSlugs))
@@ -96,15 +165,20 @@ export function RoadmapListClient({ tracks, lessons }: RoadmapListClientProps) {
             .filter((l): l is Lesson => Boolean(l));
 
           const completedCount = isReady
-            ? trackLessons.filter((l) => state.lessons[l.slug]?.completed)
-                .length
+            ? trackLessons.filter(
+                (l) =>
+                  state.lessons[l.slug]?.passedTest ||
+                  state.lessons[l.slug]?.completed
+              ).length
             : 0;
           const percent =
             trackLessons.length > 0
               ? Math.round((completedCount / trackLessons.length) * 100)
               : 0;
           const isRecommended =
-            placement?.recommendedTrackSlug === track.slug;
+            placement?.recommendedTrackSlug === track.slug ||
+            (!placement && user?.audienceGroup === track.audienceGroup);
+          const audienceInfo = AUDIENCE_META[track.audienceGroup];
 
           return (
             <article
@@ -123,7 +197,7 @@ export function RoadmapListClient({ tracks, lessons }: RoadmapListClientProps) {
                     <span
                       className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${colors.badge}`}
                     >
-                      Mục tiêu {track.targetLevel}
+                      {audienceInfo.shortLabel} • {audienceInfo.cefrRange}
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
                       <Calendar className="h-3 w-3" />~{track.estimatedWeeks}{" "}
@@ -134,7 +208,7 @@ export function RoadmapListClient({ tracks, lessons }: RoadmapListClientProps) {
                   {isRecommended && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
                       <Sparkles className="h-3 w-3" />
-                      Gợi ý cho bạn
+                      Phù hợp với bạn
                     </span>
                   )}
                 </div>
@@ -143,7 +217,7 @@ export function RoadmapListClient({ tracks, lessons }: RoadmapListClientProps) {
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                     {track.subtitle}
                   </p>
-                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
                     {track.title}
                   </h2>
                   <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
@@ -154,8 +228,8 @@ export function RoadmapListClient({ tracks, lessons }: RoadmapListClientProps) {
                 {/* Stages Summary */}
                 <div className="space-y-2 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                    Cấu trúc lộ trình ({track.stages.length} chặng •{" "}
-                    {trackLessons.length} bài học)
+                    {track.stages.length} chặng • {trackLessons.length} bài học
+                    có kiểm tra vượt ải
                   </p>
                   {track.stages.map((stage) => (
                     <div
@@ -173,7 +247,7 @@ export function RoadmapListClient({ tracks, lessons }: RoadmapListClientProps) {
                   <div className="flex items-center justify-between text-xs font-semibold">
                     <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                      Hoàn thành {completedCount}/{trackLessons.length} bài
+                      Đã vượt qua {completedCount}/{trackLessons.length} bài
                     </span>
                     <span className="font-bold text-slate-900 dark:text-white">
                       {percent}%
@@ -194,8 +268,8 @@ export function RoadmapListClient({ tracks, lessons }: RoadmapListClientProps) {
                   >
                     <span>
                       {completedCount > 0
-                        ? "Tiếp tục lộ trình này"
-                        : "Xem chi tiết chặng & bài học"}
+                        ? "Tiếp tục chương trình"
+                        : "Vào chương trình học"}
                     </span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>

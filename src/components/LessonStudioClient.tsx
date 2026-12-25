@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   Bookmark,
   BookmarkCheck,
   BookOpen,
@@ -13,8 +14,10 @@ import {
   CheckCircle2,
   Clock,
   Headphones,
+  Lock,
   Repeat,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
   Volume2,
   XCircle,
@@ -22,6 +25,7 @@ import {
 import { AudioTranscriptPlayer } from "@/components/AudioTranscriptPlayer";
 import { useStudyStore } from "@/hooks/use-study-store";
 import { speakEnglish } from "@/lib/speech";
+import { AUDIENCE_LABELS } from "@/types/user";
 import {
   SKILL_LABELS,
   type Lesson,
@@ -30,7 +34,9 @@ import {
 
 interface LessonStudioClientProps {
   lesson: Lesson;
+  allLessons: Lesson[];
   nextLesson: Lesson | null;
+  prevLesson: Lesson | null;
 }
 
 interface ExerciseAnswerState {
@@ -49,13 +55,17 @@ function normalizeAnswer(text: string): string {
 
 export function LessonStudioClient({
   lesson,
+  allLessons,
   nextLesson,
+  prevLesson,
 }: LessonStudioClientProps) {
   const {
     state,
     isReady,
+    metrics,
     markLessonOpened,
-    completeLesson,
+    submitLessonMasteryTest,
+    isLessonUnlocked,
     recordExerciseOutcome,
     saveToNotebook,
     removeFromNotebook,
@@ -69,15 +79,68 @@ export function LessonStudioClient({
   const [exerciseStates, setExerciseStates] = useState<
     Record<string, ExerciseAnswerState>
   >({});
-  const [justCompletedBanner, setJustCompletedBanner] = useState(false);
+  const [masteryResult, setMasteryResult] = useState<{
+    passed: boolean;
+    percent: number;
+    xpEarned: number;
+  } | null>(null);
+
+  const unlocked = !isReady || isLessonUnlocked(lesson, allLessons);
 
   useEffect(() => {
-    if (!isReady) return;
+    if (!isReady || !unlocked) return;
     markLessonOpened(lesson.slug);
-  }, [isReady, lesson.slug, markLessonOpened]);
+  }, [isReady, unlocked, lesson.slug, markLessonOpened]);
 
   const lessonProgress = isReady ? state.lessons[lesson.slug] : null;
-  const isLessonCompleted = lessonProgress?.completed ?? false;
+  const isLessonPassed = Boolean(
+    lessonProgress?.passedTest || lessonProgress?.completed
+  );
+
+  // LOCKED GATE SCREEN
+  if (isReady && !unlocked) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 sm:px-6 py-14">
+        <div className="rounded-3xl border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 p-8 sm:p-10 text-center shadow-sm space-y-5">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400">
+            <Lock className="h-8 w-8" />
+          </div>
+          <div className="space-y-2">
+            <span className="inline-flex items-center rounded-full bg-amber-50 dark:bg-amber-950 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+              Bài học đang khóa theo lộ trình vượt ải
+            </span>
+            <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+              Hãy vượt qua bài kiểm tra bài trước để mở khóa
+            </h1>
+            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+              Để đảm bảo nắm chắc kiến thức từng bậc CEFR, bạn cần đạt tối thiểu{" "}
+              <strong>{prevLesson?.passScorePercent ?? 70}%</strong> ở bài kiểm
+              tra cuối bài{" "}
+              <strong>{prevLesson?.title ?? "liền trước"}</strong> trước khi mở{" "}
+              <strong>{lesson.title}</strong>.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+            {prevLesson && (
+              <Link
+                href={`/lessons/${prevLesson.slug}`}
+                className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white hover:bg-indigo-700 transition-colors"
+              >
+                <span>Học &amp; vượt bài trước ngay</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+            <Link
+              href={`/roadmap/${lesson.trackSlug}`}
+              className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 px-5 py-3 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              Xem lộ trình
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const answeredCount = Object.values(exerciseStates).filter(
     (s) => s.submitted
@@ -85,6 +148,8 @@ export function LessonStudioClient({
   const correctCount = Object.values(exerciseStates).filter(
     (s) => s.submitted && s.isCorrect
   ).length;
+  const allAnswered = answeredCount === lesson.exercises.length;
+  const passThreshold = lesson.passScorePercent || 70;
 
   const handleToggleKeyItemSave = (item: Lesson["keyItems"][number]) => {
     if (isTermSaved(item.term)) {
@@ -136,8 +201,7 @@ export function LessonStudioClient({
 
   const handleMultipleChoice = (ex: LessonExercise, option: string) => {
     if (exerciseStates[ex.id]?.submitted) return;
-    const isCorrect = option === ex.correctAnswer;
-    evaluateAndRecord(ex, option, isCorrect);
+    evaluateAndRecord(ex, option, option === ex.correctAnswer);
   };
 
   const handleBlankSubmit = (ex: LessonExercise) => {
@@ -146,8 +210,7 @@ export function LessonStudioClient({
     const accepted = (ex.acceptedAnswers ?? [ex.correctAnswer]).map(
       normalizeAnswer
     );
-    const isCorrect = accepted.includes(normalizeAnswer(raw));
-    evaluateAndRecord(ex, raw, isCorrect);
+    evaluateAndRecord(ex, raw, accepted.includes(normalizeAnswer(raw)));
   };
 
   const handleToggleReorderToken = (exId: string, tokenIdx: number) => {
@@ -166,24 +229,27 @@ export function LessonStudioClient({
     const chosenIndices = reorderSelected[ex.id] ?? [];
     if (chosenIndices.length === 0) return;
     const built = chosenIndices.map((idx) => tokens[idx]).join(" ");
-    const isCorrect =
-      normalizeAnswer(built) === normalizeAnswer(ex.correctAnswer);
-    evaluateAndRecord(ex, built, isCorrect);
+    evaluateAndRecord(
+      ex,
+      built,
+      normalizeAnswer(built) === normalizeAnswer(ex.correctAnswer)
+    );
   };
 
-  const handleRetryExercise = (exId: string) => {
-    setExerciseStates((prev) => {
-      const copy = { ...prev };
-      delete copy[exId];
-      return copy;
-    });
-    setBlankInputs((prev) => ({ ...prev, [exId]: "" }));
-    setReorderSelected((prev) => ({ ...prev, [exId]: [] }));
+  const handleResetAllExercises = () => {
+    setExerciseStates({});
+    setBlankInputs({});
+    setReorderSelected({});
+    setMasteryResult(null);
   };
 
-  const handleCompleteLesson = () => {
-    completeLesson(lesson, correctCount, Math.max(answeredCount, lesson.exercises.length));
-    setJustCompletedBanner(true);
+  const handleSubmitMastery = () => {
+    const res = submitLessonMasteryTest(
+      lesson,
+      correctCount,
+      lesson.exercises.length
+    );
+    setMasteryResult(res);
   };
 
   const savedFromThisLessonCount = isReady
@@ -217,8 +283,8 @@ export function LessonStudioClient({
               <span className="rounded-full bg-indigo-50 dark:bg-indigo-950 border border-indigo-200 dark:border-indigo-800 px-3 py-0.5 text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
                 CEFR {lesson.level}
               </span>
-              <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {lesson.topic}
+              <span className="rounded-full bg-violet-50 dark:bg-violet-950 border border-violet-200 dark:border-violet-800 px-3 py-0.5 text-xs font-bold text-violet-700 dark:text-violet-300">
+                {AUDIENCE_LABELS[lesson.audienceGroup]}
               </span>
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <Clock className="h-3.5 w-3.5" />
@@ -237,54 +303,35 @@ export function LessonStudioClient({
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleCompleteLesson}
-            className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold transition-all cursor-pointer ${
-              isLessonCompleted
-                ? "bg-emerald-600 text-white hover:bg-emerald-700 shadow-xs"
-                : "bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs"
-            }`}
-          >
-            <CheckCircle2 className="h-4 w-4" />
-            <span>
-              {isLessonCompleted ? "Đã hoàn thành bài" : "Đánh dấu hoàn thành"}
-            </span>
-          </button>
-        </div>
-
-        {justCompletedBanner && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/40 px-4 py-3 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-            <span className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              Tuyệt vời! Tiến độ và thời lượng học đã được ghi nhận vào
-              Dashboard &amp; Telemetry.
-            </span>
-            <Link
-              href="/dashboard"
-              className="underline underline-offset-4 hover:text-emerald-950 dark:hover:text-white"
-            >
-              Xem Dashboard →
-            </Link>
+          <div className="shrink-0 flex flex-col items-start md:items-end gap-1.5">
+            {isLessonPassed ? (
+              <span className="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-xs">
+                <CheckCircle2 className="h-4 w-4" />
+                Đã vượt bài ({lessonProgress?.bestQuizPercent ?? 100}%)
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-800 dark:text-amber-300">
+                <ShieldCheck className="h-4 w-4" />
+                Cần đạt ≥ {passThreshold}% bài kiểm tra cuối bài
+              </span>
+            )}
           </div>
-        )}
+        </div>
       </header>
 
-      {/* 2. LISTEN & READ BLOCK (Audio 0.8x/1.0x + Synced Transcript + Click-to-Lookup) */}
+      {/* 2. LISTEN & READ BLOCK */}
       <section className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-xs space-y-5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
-              <Headphones className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
-                1. Nghe &amp; Đọc theo ngữ cảnh
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Đồng bộ từng câu • Chạm từ bất kỳ để tra IPA &amp; lưu sổ tay
-              </p>
-            </div>
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
+            <Headphones className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
+              1. Nghe &amp; Đọc theo ngữ cảnh
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Đồng bộ từng câu • Chạm từ bất kỳ để tra IPA &amp; lưu sổ tay
+            </p>
           </div>
         </div>
 
@@ -387,7 +434,7 @@ export function LessonStudioClient({
 
                 <p className="text-xs text-slate-600 dark:text-slate-400">
                   <strong className="text-slate-700 dark:text-slate-300">
-                    Ghi chú dùng thực tế:
+                    Ghi chú:
                   </strong>{" "}
                   {item.usageNote}
                 </p>
@@ -406,7 +453,7 @@ export function LessonStudioClient({
         </div>
       </section>
 
-      {/* 4. ACTIVE RECALL PRACTICE (Multiple Choice, Fill Blank, Reorder Sentence) */}
+      {/* 4. LESSON MASTERY TEST (Required >= 70% to unlock next lesson) */}
       <section className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-xs space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -415,17 +462,30 @@ export function LessonStudioClient({
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
-                3. Luyện tập Active Recall
+                3. Bài kiểm tra vượt bài (Active Recall)
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Trắc nghiệm • Điền từ • Sắp xếp câu — giải thích ngay khi sai &amp; tự lưu vào mục Ôn tập
+                Hoàn thành đạt ≥ {passThreshold}% để vượt bài, nâng điểm CEFR và
+                mở khóa bài tiếp theo
               </p>
             </div>
           </div>
 
-          <span className="rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-            Đúng {correctCount}/{lesson.exercises.length} câu
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="rounded-xl bg-slate-100 dark:bg-slate-800 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+              Đúng {correctCount}/{lesson.exercises.length} câu
+            </span>
+            {answeredCount > 0 && (
+              <button
+                type="button"
+                onClick={handleResetAllExercises}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Làm lại
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="space-y-5">
@@ -446,7 +506,7 @@ export function LessonStudioClient({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="rounded-lg bg-slate-900 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-white">
-                      Bài {idx + 1}
+                      Câu {idx + 1}
                     </span>
                     <span className="rounded-full bg-violet-100 dark:bg-violet-950 px-2.5 py-0.5 text-[11px] font-bold text-violet-700 dark:text-violet-300">
                       {typeBadge}
@@ -455,16 +515,6 @@ export function LessonStudioClient({
                       {SKILL_LABELS[ex.skill]}
                     </span>
                   </div>
-                  {st?.submitted && !st.isCorrect && (
-                    <button
-                      type="button"
-                      onClick={() => handleRetryExercise(ex.id)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Thử lại
-                    </button>
-                  )}
                 </div>
 
                 <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
@@ -477,7 +527,6 @@ export function LessonStudioClient({
                   </p>
                 )}
 
-                {/* MULTIPLE CHOICE */}
                 {ex.type === "multiple_choice" && ex.options && (
                   <div className="grid grid-cols-1 gap-2">
                     {ex.options.map((opt) => {
@@ -522,7 +571,6 @@ export function LessonStudioClient({
                   </div>
                 )}
 
-                {/* FILL BLANK */}
                 {ex.type === "fill_blank" && (
                   <div className="space-y-2">
                     {ex.hint && (
@@ -563,10 +611,8 @@ export function LessonStudioClient({
                   </div>
                 )}
 
-                {/* REORDER SENTENCE */}
                 {ex.type === "reorder_sentence" && ex.scrambledTokens && (
                   <div className="space-y-3">
-                    {/* Answer construction zone */}
                     <div className="min-h-[54px] flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
                       {(reorderSelected[ex.id] ?? []).length === 0 ? (
                         <span className="text-xs text-slate-400">
@@ -589,7 +635,6 @@ export function LessonStudioClient({
                       )}
                     </div>
 
-                    {/* Available token bank */}
                     <div className="flex flex-wrap gap-2">
                       {ex.scrambledTokens.map((tok, tokenIdx) => {
                         const used = (reorderSelected[ex.id] ?? []).includes(
@@ -648,7 +693,6 @@ export function LessonStudioClient({
                   </div>
                 )}
 
-                {/* Instant Feedback & Explanation */}
                 {st?.submitted && (
                   <div
                     className={`rounded-xl border p-3.5 text-xs sm:text-sm space-y-1 ${
@@ -665,21 +709,79 @@ export function LessonStudioClient({
                     <p className="opacity-95 leading-relaxed">
                       <strong>Giải thích:</strong> {ex.explanationVi}
                     </p>
-                    {!st.isCorrect && (
-                      <p className="text-[11px] font-semibold opacity-85 pt-0.5">
-                        Đã tự động thêm vào tab &ldquo;Câu sai gần đây&rdquo; tại
-                        trang Ôn tập.
-                      </p>
-                    )}
                   </div>
                 )}
               </div>
             );
           })}
         </div>
+
+        {/* Submit Mastery Test Gate */}
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-4">
+          {!masteryResult ? (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                {allAnswered
+                  ? "Bạn đã trả lời đủ tất cả câu hỏi. Bấm nộp bài để chấm điểm vượt ải!"
+                  : `Còn ${lesson.exercises.length - answeredCount} câu chưa trả lời.`}
+              </p>
+              <button
+                type="button"
+                disabled={!allAnswered}
+                onClick={handleSubmitMastery}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-40 transition-colors cursor-pointer"
+              >
+                <Award className="h-4 w-4" />
+                <span>Nộp bài kiểm tra vượt bài</span>
+              </button>
+            </div>
+          ) : masteryResult.passed ? (
+            <div className="rounded-2xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50/80 dark:bg-emerald-950/40 p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 text-emerald-900 dark:text-emerald-200">
+                  <Sparkles className="h-5 w-5 text-emerald-600" />
+                  <h3 className="text-base sm:text-lg font-extrabold">
+                    Vượt bài thành công! Đạt {masteryResult.percent}% (+
+                    {masteryResult.xpEarned} XP)
+                  </h3>
+                </div>
+                <span className="rounded-full bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-700 px-3 py-1 text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
+                  CEFR hiện tại: {metrics.cefrProgress.currentCefr} (
+                  {metrics.cefrProgress.currentScore}/1000)
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-emerald-800 dark:text-emerald-300">
+                {nextLesson
+                  ? `Bài tiếp theo "${nextLesson.title}" đã được mở khóa!`
+                  : "Chúc mừng bạn đã hoàn thành chặng học này!"}
+              </p>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-rose-300 dark:border-rose-800 bg-rose-50/80 dark:bg-rose-950/40 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1 text-rose-900 dark:text-rose-200">
+                <h3 className="text-base font-extrabold">
+                  Chưa vượt qua bài kiểm tra ({masteryResult.percent}% / yêu cầu{" "}
+                  {passThreshold}%)
+                </h3>
+                <p className="text-xs sm:text-sm">
+                  Hãy xem lại giải thích các câu sai phía trên rồi bấm làm lại
+                  để mở khóa bài tiếp theo nhé.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleResetAllExercises}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-700 cursor-pointer"
+              >
+                <RotateCcw className="h-4 w-4" />
+                Làm lại bài kiểm tra
+              </button>
+            </div>
+          )}
+        </div>
       </section>
 
-      {/* 5. LESSON FOOTER (Review new words + Next Lesson) */}
+      {/* 5. LESSON FOOTER */}
       <footer className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs">
         <Link
           href="/review"
@@ -695,19 +797,26 @@ export function LessonStudioClient({
         </Link>
 
         {nextLesson ? (
-          <Link
-            href={`/lessons/${nextLesson.slug}`}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-700 transition-colors"
-          >
-            <span>Bài tiếp theo: {nextLesson.title}</span>
-            <ArrowRight className="h-4 w-4 shrink-0" />
-          </Link>
+          isLessonPassed || isLessonUnlocked(nextLesson, allLessons) ? (
+            <Link
+              href={`/lessons/${nextLesson.slug}`}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-700 transition-colors"
+            >
+              <span>Bài tiếp theo: {nextLesson.title}</span>
+              <ArrowRight className="h-4 w-4 shrink-0" />
+            </Link>
+          ) : (
+            <div className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 px-5 py-3 text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400">
+              <Lock className="h-4 w-4 shrink-0" />
+              <span>Vượt bài kiểm tra để mở: {nextLesson.title}</span>
+            </div>
+          )
         ) : (
           <Link
             href="/dashboard"
             className="inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-900 dark:bg-indigo-600 px-5 py-3 text-sm font-bold text-white hover:opacity-90 transition-opacity"
           >
-            <span>Xem tổng kết trên Dashboard</span>
+            <span>Xem tiến bộ CEFR trên Dashboard</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         )}

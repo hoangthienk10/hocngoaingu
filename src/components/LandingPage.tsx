@@ -6,7 +6,7 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
-  Compass,
+  GraduationCap,
   Headphones,
   Layers,
   Repeat,
@@ -14,9 +14,14 @@ import {
   Sparkles,
   Tag,
   Target,
+  Trophy,
+  Users,
 } from "lucide-react";
 import { AudioTranscriptPlayer } from "@/components/AudioTranscriptPlayer";
+import { DailyQuickCheckCard } from "@/components/DailyQuickCheckCard";
+import { useAuth } from "@/context/AuthContext";
 import { useStudyStore } from "@/hooks/use-study-store";
+import { AUDIENCE_META, type AudienceGroup } from "@/types/user";
 import type { LearningTrack, Lesson } from "@/types/study";
 
 interface LandingPageProps {
@@ -25,30 +30,38 @@ interface LandingPageProps {
   sampleAudioLesson: Lesson;
 }
 
+const AUDIENCE_LIST: AudienceGroup[] = [
+  "primary",
+  "middle",
+  "high",
+  "university",
+  "working",
+];
+
 const THREE_STEPS = [
   {
     step: "01",
-    title: "Chẩn đoán trình độ",
+    title: "Chẩn đoán chuẩn CEFR",
     description:
-      "Bài test ngắn 3 phút ước lượng khung CEFR (A1–C1), chỉ rõ kỹ năng mạnh/yếu và gợi ý đúng lộ trình.",
+      "Test đầu vào 3 phút xác định bậc A1–C1, phân tích ưu/nhược điểm từng kỹ năng và đề xuất chương trình riêng theo đối tượng.",
     icon: Target,
     accent:
       "bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400",
   },
   {
     step: "02",
-    title: "Luyện ngữ cảnh thực tế",
+    title: "Học ngữ cảnh & Vượt ải",
     description:
-      "Nghe-đọc hội thoại đồng bộ tốc độ 0.8x/1.0x, chạm tra từ ngay trên câu và làm bài tập Active Recall.",
+      "Nghe-đọc đồng bộ 0.8x/1.0x, chạm tra từ ngay trên câu và vượt bài kiểm tra ≥ 70% để mở khóa bài tiếp theo.",
     icon: Headphones,
     accent:
       "bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400",
   },
   {
     step: "03",
-    title: "Nhớ lâu bằng SRS",
+    title: "Ôn nhanh mỗi ngày & Cộng đồng",
     description:
-      "Từ vựng đã lưu và các câu từng làm sai tự động chảy về kho ôn tập Flashcard theo mức Nhớ / Mơ hồ / Quên.",
+      "Kiểm tra nhanh bài cũ khi đăng nhập, ôn Flashcard SRS, kết bạn chat tiếng Anh và đua top bảng xếp hạng tuyên dương.",
     icon: Repeat,
     accent:
       "bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-400",
@@ -60,11 +73,15 @@ export function LandingPage({
   previewLessons,
   sampleAudioLesson,
 }: LandingPageProps) {
-  const { state, isReady } = useStudyStore();
+  const { user } = useAuth();
+  const { state, isReady, metrics } = useStudyStore();
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12 space-y-14 sm:space-y-16">
-      {/* 1. HERO SECTION (1 positioning sentence + 2 primary CTAs) */}
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12 space-y-12 sm:space-y-14">
+      {/* Daily Quick Check reminder right at the top for logged-in learners */}
+      {user && <DailyQuickCheckCard lessons={previewLessons} />}
+
+      {/* 1. HERO SECTION */}
       <section className="relative overflow-hidden rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-12 shadow-sm">
         <div
           aria-hidden="true"
@@ -78,21 +95,22 @@ export function LandingPage({
         <div className="relative max-w-3xl space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200 dark:border-indigo-800 bg-indigo-50/90 dark:bg-indigo-950/70 px-3.5 py-1 text-xs sm:text-sm font-semibold text-indigo-700 dark:text-indigo-300">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>Học thử ngay ở Guest Mode • Không bắt buộc đăng nhập</span>
+            <span>
+              5 chương trình riêng (Tiểu học → Người đi làm) • Chuẩn CEFR A1–C1
+            </span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.15]">
-            Tự học tiếng Anh giao tiếp &amp; công sở{" "}
+            Tự học tiếng Anh đúng trình độ{" "}
             <span className="bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400 bg-clip-text text-transparent">
-              theo ngữ cảnh thực tế, nhớ lâu không học vẹt.
+              theo lộ trình riêng, vượt bài chắc kiến thức và đồng hành cùng cộng đồng.
             </span>
           </h1>
 
-          {/* Two Primary CTAs */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
             <Link
               href="/placement-test"
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3.5 text-sm sm:text-base font-bold text-white shadow-sm shadow-indigo-200 dark:shadow-none hover:bg-indigo-700 transition-colors"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3.5 text-sm sm:text-base font-bold text-white shadow-sm hover:bg-indigo-700 transition-colors"
             >
               <Target className="h-5 w-5" />
               <span>Làm test 3 phút</span>
@@ -112,152 +130,172 @@ export function LandingPage({
             <div className="inline-flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/50 px-4 py-2 text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-300">
               <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <span>
-                Trình độ ước lượng của bạn:{" "}
-                <strong>{state.placementResult.estimatedCefr}</strong>
+                CEFR hiện tại:{" "}
+                <strong>{metrics.cefrProgress.currentCefr}</strong> (
+                {metrics.cefrProgress.currentScore}/1000 điểm)
               </span>
               <Link
                 href="/dashboard"
-                className="underline underline-offset-4 hover:text-emerald-950 dark:hover:text-white ml-1"
+                className="underline underline-offset-4 ml-1"
               >
-                Mở bảng tiến độ →
+                Xem tiến độ →
               </Link>
             </div>
           )}
         </div>
       </section>
 
-      {/* 2. THREE STEPS: Chẩn đoán -> Luyện ngữ cảnh -> Nhớ lâu */}
-      <section className="space-y-6">
-        <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-            Quy trình tự học khoa học
-          </p>
-          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            3 bước khép kín cho mỗi 10 phút mỗi ngày
-          </h2>
+      {/* 2. 5 PROGRAMS BY AUDIENCE GROUP */}
+      <section className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              Chương trình thiết kế riêng theo độ tuổi &amp; mục tiêu
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-0.5">
+              5 lộ trình từ Tiểu học đến Người đi làm
+            </h2>
+          </div>
+          <Link
+            href="/roadmap"
+            className="text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+          >
+            Xem tất cả {tracks.length} lộ trình →
+          </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {THREE_STEPS.map((item) => {
-            const Icon = item.icon;
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+          {AUDIENCE_LIST.map((group) => {
+            const info = AUDIENCE_META[group];
             return (
-              <div
-                key={item.step}
-                className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-xs"
+              <Link
+                key={group}
+                href={`/roadmap/${info.trackSlug}`}
+                className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 hover:border-indigo-400 dark:hover:border-indigo-500 transition-all shadow-xs"
               >
-                <div className="flex items-center justify-between">
-                  <div
-                    className={`flex h-11 w-11 items-center justify-center rounded-2xl ${item.accent}`}
-                  >
-                    <Icon className="h-5 w-5" />
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
+                      <GraduationCap className="h-4 w-4" />
+                    </span>
+                    <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                      {info.cefrRange}
+                    </span>
                   </div>
-                  <span className="font-mono text-sm font-extrabold text-slate-300 dark:text-slate-700">
-                    {item.step}
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                    {item.title}
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                    {info.shortLabel}
                   </h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                    {item.description}
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-3">
+                    {info.description}
                   </p>
                 </div>
-              </div>
+                <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                  Vào lộ trình <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              </Link>
             );
           })}
         </div>
       </section>
 
-      {/* 3. PREVIEW 2-3 CHỦ ĐỀ + 1 AUDIO NGHE THỬ */}
+      {/* 3. THREE STEPS */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {THREE_STEPS.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={item.step}
+              className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-xs"
+            >
+              <div className="flex items-center justify-between">
+                <div
+                  className={`flex h-11 w-11 items-center justify-center rounded-2xl ${item.accent}`}
+                >
+                  <Icon className="h-5 w-5" />
+                </div>
+                <span className="font-mono text-sm font-extrabold text-slate-300 dark:text-slate-700">
+                  {item.step}
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {item.title}
+                </h3>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {item.description}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      {/* 4. PREVIEW LESSONS + SAMPLE AUDIO */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Topic / Lesson Preview Cards */}
         <div className="lg:col-span-7 space-y-5">
           <div className="flex items-end justify-between gap-2">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                Xem trước nội dung
+                Học thử bài mẫu tiêu biểu
               </p>
               <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white mt-0.5">
-                Chủ đề thực tế dùng được ngay
+                Trải nghiệm ngay từ cơ bản đến nâng cao
               </h2>
             </div>
             <Link
               href="/lessons"
               className="text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap"
             >
-              Tất cả bài học →
+              Tất cả {previewLessons.length} bài →
             </Link>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {previewLessons.slice(0, 3).map((lesson) => (
-              <Link
-                key={lesson.slug}
-                href={`/lessons/${lesson.slug}`}
-                className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 hover:border-indigo-300 dark:hover:border-indigo-600 transition-all shadow-xs"
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-indigo-50 dark:bg-indigo-950 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
-                      {lesson.level} • {lesson.topic}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-                      <Clock className="h-3.5 w-3.5" />
-                      {lesson.durationMinutes} phút
-                    </span>
+            {previewLessons
+              .filter((l) => l.isFreePreview)
+              .slice(0, 4)
+              .map((lesson) => (
+                <Link
+                  key={lesson.slug}
+                  href={`/lessons/${lesson.slug}`}
+                  className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 hover:border-indigo-300 dark:hover:border-indigo-600 transition-all shadow-xs"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-indigo-50 dark:bg-indigo-950 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                        {lesson.level} • {lesson.topic}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                        <Clock className="h-3.5 w-3.5" />
+                        {lesson.durationMinutes}p
+                      </span>
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                      {lesson.title}
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                      {lesson.objective}
+                    </p>
                   </div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-                    {lesson.title}
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                    {lesson.objective}
-                  </p>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                  <span>{lesson.isFreePreview ? "Học thử miễn phí" : "Xem chi tiết"}</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </Link>
-            ))}
-
-            {/* Roadmap Quick Link Card */}
-            <Link
-              href="/roadmap"
-              className="group flex flex-col justify-between rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 p-5 hover:border-indigo-400 transition-colors"
-            >
-              <div className="space-y-2">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-indigo-600 dark:text-indigo-400">
-                  <Compass className="h-5 w-5" />
-                </div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {tracks.length} lộ trình theo mục tiêu
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Đi theo thứ tự bài bản từ Nền tảng A2 tới Giao tiếp công sở
-                  B1.
-                </p>
-              </div>
-              <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                Xem tất cả lộ trình <ArrowRight className="h-3.5 w-3.5" />
-              </span>
-            </Link>
+                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                    <span>Học thử miễn phí</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </div>
+                </Link>
+              ))}
           </div>
         </div>
 
-        {/* Right: 1 Interactive Sample Audio Preview */}
+        {/* Sample Audio Preview */}
         <div className="lg:col-span-5 rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                <Headphones className="h-3.5 w-3.5" />
-                Audio nghe thử • {sampleAudioLesson.level}
-              </span>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
-                {sampleAudioLesson.title}
-              </h3>
-            </div>
+          <div>
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              <Headphones className="h-3.5 w-3.5" />
+              Audio nghe thử • {sampleAudioLesson.level}
+            </span>
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
+              {sampleAudioLesson.title}
+            </h3>
           </div>
 
           <AudioTranscriptPlayer
@@ -269,18 +307,60 @@ export function LandingPage({
 
           <Link
             href={`/lessons/${sampleAudioLesson.slug}`}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 dark:bg-indigo-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-slate-800 dark:hover:bg-indigo-700 transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 dark:bg-indigo-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white hover:opacity-90 transition-opacity"
           >
             <Layers className="h-4 w-4" />
-            Mở toàn bộ bài học + Click tra từ
+            Mở bài học &amp; làm kiểm tra vượt bài
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </section>
 
-      {/* 4. TRANSPARENCY BLOCK vs PROMO / PRICING BLOCK (Clearly separated!) */}
+      {/* 5. COMMUNITY & LEADERBOARD HIGHLIGHT */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <Link
+          href="/community"
+          className="group rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex items-start justify-between gap-4 hover:border-indigo-400 transition-colors"
+        >
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 dark:bg-indigo-950 px-3 py-1 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+              <Users className="h-3.5 w-3.5" />
+              Kết bạn • Chat • Chia sẻ bài đăng
+            </span>
+            <h3 className="text-xl font-extrabold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+              Cộng đồng học viên &amp; Phòng Chat tiếng Anh
+            </h3>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              Kết bạn với học viên cùng mục tiêu, chia sẻ bài đăng trên trang cá
+              nhân và luyện trò chuyện tiếng Anh mỗi ngày.
+            </p>
+          </div>
+          <ArrowRight className="h-5 w-5 text-indigo-500 shrink-0 mt-1" />
+        </Link>
+
+        <Link
+          href="/leaderboard"
+          className="group rounded-3xl border border-amber-200/90 dark:border-amber-800/70 bg-gradient-to-br from-amber-50/70 to-white dark:from-amber-950/25 dark:to-slate-900 p-6 flex items-start justify-between gap-4 hover:border-amber-400 transition-colors"
+        >
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 dark:bg-amber-900/60 px-3 py-1 text-xs font-bold text-amber-800 dark:text-amber-300">
+              <Trophy className="h-3.5 w-3.5" />
+              Bảng vàng thành tích &amp; Tuyên dương
+            </span>
+            <h3 className="text-xl font-extrabold text-slate-900 dark:text-white group-hover:text-amber-600 dark:group-hover:text-amber-400">
+              Bảng xếp hạng &amp; Vinh danh học viên tiêu biểu
+            </h3>
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              Theo dõi thứ hạng XP, Streak theo từng nhóm đối tượng và gửi lời
+              chúc mừng tới các học viên bứt phá bậc CEFR.
+            </p>
+          </div>
+          <ArrowRight className="h-5 w-5 text-amber-500 shrink-0 mt-1" />
+        </Link>
+      </section>
+
+      {/* 6. TRANSPARENCY vs SEPARATED OFFERS AREA */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Editorial & Method Transparency Block */}
         <div className="lg:col-span-7 rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-4">
           <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
             <ShieldCheck className="h-3.5 w-3.5" />
@@ -290,24 +370,19 @@ export function LandingPage({
             Nội dung học tập tách bạch hoàn toàn với khu vực ưu đãi
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-            Mỗi bài học được biên soạn theo chuẩn CEFR từ tình huống công việc
-            và đời sống thật, kết hợp Input dễ hiểu (Comprehensible Input),
-            Active Recall và Lặp lại ngắt quãng (SRS). Lộ trình đề xuất chỉ dựa
-            trên kết quả chẩn đoán của bạn — không bị chi phối bởi tài trợ hay
-            quảng cáo.
+            Mỗi bài học được biên soạn theo chuẩn CEFR từ tình huống thật, kết
+            hợp Active Recall và Lặp lại ngắt quãng (SRS). Lộ trình đề xuất hoàn
+            toàn dựa trên kết quả chẩn đoán của học viên.
           </p>
-          <div className="pt-1">
-            <Link
-              href="/about"
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
-            >
-              Đọc quy chuẩn biên soạn &amp; nguyên tắc tách bạch đối tác
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
+          <Link
+            href="/about"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+          >
+            Đọc quy chuẩn biên soạn &amp; nguyên tắc tách bạch đối tác
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </div>
 
-        {/* Separated Freemium / Offers Area */}
         <aside
           aria-label="Khu vực gói học và ưu đãi"
           className="lg:col-span-5 rounded-3xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/60 dark:bg-amber-950/20 p-6 sm:p-8 flex flex-col justify-between space-y-5"
@@ -321,9 +396,8 @@ export function LandingPage({
               Mô hình Freemium minh bạch
             </h3>
             <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-              Miễn phí trọn đời cho bài test trình độ 3 phút, bài học mẫu, sổ
-              tay từ vựng và ôn tập SRS cơ bản. Chỉ nâng cấp Pro khi bạn cần mở
-              toàn bộ kho bài chuyên sâu và đồng bộ đám mây.
+              Miễn phí bài test CEFR, học thử theo đối tượng, bài kiểm tra nhanh
+              hàng ngày và cộng đồng học viên.
             </p>
           </div>
           <Link

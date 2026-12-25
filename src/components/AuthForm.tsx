@@ -11,14 +11,17 @@ import {
   EyeOff,
   LogIn,
   LogOut,
+  Shield,
   ShieldCheck,
   User,
   UserPlus,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import {
+  AUDIENCE_LABELS,
   AVATAR_COLOR_CLASSES,
   LEVEL_LABELS,
+  type AudienceGroup,
   type AvatarColor,
   type EnglishLevel,
 } from "@/types/user";
@@ -45,14 +48,16 @@ function getInitials(name: string): string {
 
 export function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
-  const { user, isAuthReady, register, login, logout } = useAuth();
+  const { user, isAuthReady, register, login, quickDemoLogin, logout } =
+    useAuth();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [audienceGroup, setAudienceGroup] = useState<AudienceGroup>("working");
   const [level, setLevel] = useState<EnglishLevel>("intermediate");
-  const [dailyGoal, setDailyGoal] = useState<number>(10);
+  const [dailyGoal, setDailyGoal] = useState<number>(15);
   const [avatarColor, setAvatarColor] = useState<AvatarColor>("indigo");
   const [migrateGuestProgress, setMigrateGuestProgress] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +75,7 @@ export function AuthForm({ mode }: AuthFormProps) {
               name,
               email,
               password,
+              audienceGroup,
               level,
               dailyGoal,
               avatarColor,
@@ -82,7 +88,22 @@ export function AuthForm({ mode }: AuthFormProps) {
         return;
       }
 
-      router.push("/dashboard");
+      router.push(result.user?.role === "admin" ? "/admin" : "/dashboard");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleQuickLogin = async (role: "admin" | "student") => {
+    setError(null);
+    setSubmitting(true);
+    try {
+      const res = await quickDemoLogin(role);
+      if (res.ok) {
+        router.push(role === "admin" ? "/admin" : "/dashboard");
+      } else {
+        setError(res.error ?? "Không thể đăng nhập nhanh.");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -99,7 +120,8 @@ export function AuthForm({ mode }: AuthFormProps) {
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              Đã đăng nhập
+              {user.role === "admin" ? "Quản trị viên" : "Học viên"} • Đã đăng
+              nhập
             </p>
             <h1 className="text-xl font-extrabold text-slate-900 dark:text-white mt-1">
               {user.name}
@@ -110,11 +132,11 @@ export function AuthForm({ mode }: AuthFormProps) {
           </div>
           <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
             <Link
-              href="/dashboard"
+              href={user.role === "admin" ? "/admin" : "/dashboard"}
               className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700"
             >
               <User className="h-4 w-4" />
-              Mở Dashboard
+              {user.role === "admin" ? "Vào trang Quản trị" : "Mở Dashboard"}
             </Link>
             <button
               type="button"
@@ -142,12 +164,14 @@ export function AuthForm({ mode }: AuthFormProps) {
             )}
           </div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-            {mode === "register" ? "Tạo tài khoản học viên" : "Đăng nhập LingoFlip"}
+            {mode === "register"
+              ? "Tạo tài khoản học viên"
+              : "Đăng nhập LingoFlip"}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             {mode === "register"
-              ? "Lưu riêng tiến độ, sổ tay SRS và sẵn sàng đồng bộ backend Auth về sau."
-              : "Tiếp tục hành trình tự học tiếng Anh theo ngữ cảnh của bạn."}
+              ? "Chọn đúng đối tượng học để mở chương trình riêng & kết nối cộng đồng."
+              : "Học viên nhận ngay bài ôn nhanh đầu ngày • Quản trị viên vào cổng Admin."}
           </p>
         </div>
 
@@ -158,7 +182,7 @@ export function AuthForm({ mode }: AuthFormProps) {
             className={`rounded-xl py-2 transition-colors ${
               mode === "login"
                 ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                : "text-slate-500 dark:text-slate-400"
             }`}
           >
             Đăng nhập
@@ -168,7 +192,7 @@ export function AuthForm({ mode }: AuthFormProps) {
             className={`rounded-xl py-2 transition-colors ${
               mode === "register"
                 ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                : "text-slate-500 dark:text-slate-400"
             }`}
           >
             Đăng ký
@@ -186,23 +210,50 @@ export function AuthForm({ mode }: AuthFormProps) {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === "register" && (
-            <div className="space-y-1.5">
-              <label
-                htmlFor="auth-name"
-                className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300"
-              >
-                Họ và tên
-              </label>
-              <input
-                id="auth-name"
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Nguyễn Minh Anh"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none"
-              />
-            </div>
+            <>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="auth-name"
+                  className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Họ và tên
+                </label>
+                <input
+                  id="auth-name"
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Nguyễn Minh Anh"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="auth-audience"
+                  className="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  Nhóm đối tượng học viên
+                </label>
+                <select
+                  id="auth-audience"
+                  value={audienceGroup}
+                  onChange={(e) =>
+                    setAudienceGroup(e.target.value as AudienceGroup)
+                  }
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none"
+                >
+                  {(
+                    Object.entries(AUDIENCE_LABELS) as [AudienceGroup, string][]
+                  ).map(([val, label]) => (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
           )}
 
           <div className="space-y-1.5">
@@ -270,7 +321,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                     id="auth-level"
                     value={level}
                     onChange={(e) => setLevel(e.target.value as EnglishLevel)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white"
                   >
                     {(
                       Object.entries(LEVEL_LABELS) as [EnglishLevel, string][]
@@ -296,9 +347,9 @@ export function AuthForm({ mode }: AuthFormProps) {
                     max={60}
                     value={dailyGoal}
                     onChange={(e) =>
-                      setDailyGoal(Math.max(5, Number(e.target.value) || 10))
+                      setDailyGoal(Math.max(5, Number(e.target.value) || 15))
                     }
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -356,9 +407,38 @@ export function AuthForm({ mode }: AuthFormProps) {
           </button>
         </form>
 
-        <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+        {/* Quick Demo Login for Testing Student / Admin */}
+        {mode === "login" && (
+          <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 text-center">
+              Trải nghiệm nhanh tài khoản mẫu
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => handleQuickLogin("student")}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-indigo-400 cursor-pointer"
+              >
+                <User className="h-3.5 w-3.5 text-indigo-500" />
+                Học viên mẫu
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => handleQuickLogin("admin")}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-violet-200 dark:border-violet-800 bg-violet-50/70 dark:bg-violet-950/40 py-2 text-xs font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-100 cursor-pointer"
+              >
+                <Shield className="h-3.5 w-3.5" />
+                Quản trị viên
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-          <span>Hỗ trợ học thử ở Guest Mode • Không cần đăng nhập vẫn học được</span>
+          <span>Hỗ trợ Guest Mode • Sẵn sàng nối Auth backend</span>
         </div>
       </div>
     </div>
