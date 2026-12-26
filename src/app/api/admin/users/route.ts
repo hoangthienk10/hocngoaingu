@@ -25,13 +25,16 @@ export async function GET(request: Request) {
       Math.max(1, Number.parseInt(searchParams.get("pageSize") ?? "8", 10) || 8)
     );
 
-    const payload = await listAdminUsersRepo({
-      q,
-      roleFilter,
-      levelFilter,
-      page,
-      pageSize,
-    });
+    const payload = await listAdminUsersRepo(
+      {
+        q,
+        roleFilter,
+        levelFilter,
+        page,
+        pageSize,
+      },
+      { sbAccessToken: auth.session.sbAccessToken }
+    );
 
     return NextResponse.json({
       ...payload,

@@ -42,6 +42,7 @@ export async function POST(request: Request) {
     await setSessionCookie(authResult.user.id, authResult.user.role, {
       provider: authResult.provider,
       sbAccessToken: authResult.sbAccessToken,
+      sbRefreshToken: authResult.sbRefreshToken,
     });
 
     return NextResponse.json({

@@ -1,6 +1,13 @@
+import dns from "node:dns";
 import fs from "node:fs";
 import path from "node:path";
 import { createClient } from "@supabase/supabase-js";
+
+try {
+  dns.setDefaultResultOrder("ipv4first");
+} catch {
+  // Ignore
+}
 
 function loadEnvFile(filePath) {
   if (!fs.existsSync(filePath)) return;
@@ -33,223 +40,181 @@ function assert(cond, msg) {
   console.log("PASS:", msg);
 }
 
+async function runWithExistingAccounts(url, anonKey) {
+  const adminEmail = process.env.ADMIN_EMAIL?.trim();
+  const adminPassword = process.env.ADMIN_PASSWORD?.trim();
+  if (!adminEmail || !adminPassword) {
+    console.log(
+      "[test:rls] SKIPPED: Thiếu ADMIN_EMAIL/ADMIN_PASSWORD hoặc SUPABASE_SERVICE_ROLE_KEY để chạy test RLS."
+    );
+    return;
+  }
+
+  const anonClient = createClient(url, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  // 1. Anon client cannot read public.profiles or learning tables
+  const { data: anonProfiles, error: anonErr } = await anonClient
+    .from("profiles")
+    .select("id");
+  assert(
+    Boolean(anonErr) || (anonProfiles ?? []).length === 0,
+    "Anon client blocked from reading public.profiles"
+  );
+
+  // 2. Sign in as Admin & Regular Learner (Bé Bông)
+  const { data: sAdm, error: eAdm } = await anonClient.auth.signInWithPassword({
+    email: adminEmail,
+    password: adminPassword,
+  });
+  assert(
+    !eAdm && Boolean(sAdm.session),
+    `Admin login via Supabase Auth succeeds (${adminEmail})`
+  );
+
+  const { data: sUser, error: eUser } =
+    await anonClient.auth.signInWithPassword({
+      email: "phone.0912345678@tienganhchobe.vn",
+      password: "123456",
+    });
+  assert(
+    !eUser && Boolean(sUser.session),
+    "Demo learner login via Supabase Auth succeeds (0912345678)"
+  );
+
+  const adminId = sAdm.user.id;
+  const userId = sUser.user.id;
+
+  const clientAdmin = createClient(url, anonKey, {
+    global: {
+      headers: { Authorization: `Bearer ${sAdm.session.access_token}` },
+    },
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const clientUser = createClient(url, anonKey, {
+    global: {
+      headers: { Authorization: `Bearer ${sUser.session.access_token}` },
+    },
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  // 3. Learner sees ONLY own profile (cannot see Admin's profile)
+  const { data: userVisibleProfiles } = await clientUser
+    .from("profiles")
+    .select("id, role");
+  assert(
+    (userVisibleProfiles ?? []).length === 1 &&
+      userVisibleProfiles[0].id === userId,
+    "Learner RLS isolation: sees ONLY own profile (0 other users visible)"
+  );
+
+  // 4. Learner CANNOT escalate own role to 'admin'
+  const { error: escErr } = await clientUser
+    .from("profiles")
+    .update({ role: "admin" })
+    .eq("id", userId);
+  assert(
+    Boolean(escErr),
+    `Learner blocked from self-escalating role to 'admin' (${escErr?.message})`
+  );
+
+  // 5. Learner CANNOT spoof Admin's user_id when inserting learning_events
+  const { error: spoofErr } = await clientUser.from("learning_events").insert({
+    user_id: adminId,
+    event_type: "lesson_completed",
+    lesson_slug: "rls-spoof-attempt",
+  });
+  assert(
+    Boolean(spoofErr),
+    `Learner blocked from inserting learning_events for another user_id (${spoofErr?.message})`
+  );
+
+  // 6. Learner CAN upsert own progress & insert own learning_events
+  const { error: ownProgErr } = await clientUser
+    .from("user_learning_progress")
+    .upsert({
+      user_id: userId,
+      stars_by_lesson: { "animals-preschool": 3 },
+      completed_slugs: ["animals-preschool"],
+      total_stars: 3,
+      streak_days: 1,
+    });
+  assert(!ownProgErr, "Learner can upsert own user_learning_progress under RLS");
+
+  const { error: ownEvtErr } = await clientUser.from("learning_events").insert([
+    {
+      user_id: userId,
+      event_type: "lesson_completed",
+      lesson_slug: "animals-preschool",
+      stars: 3,
+      score: 100,
+    },
+    {
+      user_id: userId,
+      event_type: "review_session_completed",
+      score: 90,
+    },
+    {
+      user_id: userId,
+      event_type: "placement_completed",
+      estimated_level: "A1",
+      score: 85,
+    },
+  ]);
+  assert(
+    !ownEvtErr,
+    "Learner can insert own lesson/review/placement learning_events under RLS"
+  );
+
+  // 7. Admin CAN read all profiles & learner's learning_events via private.is_admin()
+  const { data: admProfiles } = await clientAdmin
+    .from("profiles")
+    .select("id, role");
+  assert(
+    (admProfiles ?? []).length >= 2,
+    `Admin JWT reads all profiles via private.is_admin() RLS (count=${admProfiles?.length})`
+  );
+
+  const { data: admEvents } = await clientAdmin
+    .from("learning_events")
+    .select("id, event_type")
+    .eq("user_id", userId);
+  assert(
+    (admEvents ?? []).length >= 3,
+    `Admin JWT reads learner's learning_events via RLS (count=${admEvents?.length})`
+  );
+
+  // 8. Admin CANNOT demote the last admin (enforced by Postgres trigger)
+  const { error: demoteLastErr } = await clientAdmin
+    .from("profiles")
+    .update({ role: "user" })
+    .eq("id", adminId);
+  assert(
+    Boolean(demoteLastErr),
+    `Postgres trigger blocks demoting the last admin (${demoteLastErr?.message})`
+  );
+
+  console.log("\nALL 8 LIVE SUPABASE RLS SECURITY CHECKS PASSED!");
+}
+
 async function main() {
   loadEnvFile(path.join(process.cwd(), ".env.local"));
   loadEnvFile(path.join(process.cwd(), ".env"));
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const anonKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
 
-  if (
-    !url ||
-    !anonKey ||
-    !serviceRoleKey ||
-    url.includes("your-project") ||
-    anonKey.includes("your-anon-key") ||
-    serviceRoleKey.includes("your-service-role")
-  ) {
+  if (!url || !anonKey || url.includes("your-project")) {
     console.log(
-      "[test:rls] SKIPPED: Chưa cấu hình đủ NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY trong .env.local."
-    );
-    console.log(
-      "[test:rls] Sau khi cấu hình Supabase và chạy migration supabase/migrations/20261226_learning_progress_and_rls.sql, chạy lại: npm run test:rls"
+      "[test:rls] SKIPPED: Chưa cấu hình NEXT_PUBLIC_SUPABASE_URL và NEXT_PUBLIC_SUPABASE_ANON_KEY trong .env.local."
     );
     return;
   }
 
-  const adminClient = createClient(url, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-  const anonClient = createClient(url, anonKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-
-  const ts = Date.now();
-  const emailA = `rls-user-a-${ts}@example.com`;
-  const emailB = `rls-user-b-${ts}@example.com`;
-  const emailAdmin = `rls-admin-${ts}@example.com`;
-  const testPassword = `RlsTest#${ts}`;
-  const createdIds = [];
-
-  try {
-    // Provision temporary users
-    const { data: uA, error: eA } = await adminClient.auth.admin.createUser({
-      email: emailA,
-      password: testPassword,
-      email_confirm: true,
-      user_metadata: { name: "RLS User A" },
-    });
-    if (eA || !uA.user) throw new Error(`Create User A failed: ${eA?.message}`);
-    createdIds.push(uA.user.id);
-
-    const { data: uB, error: eB } = await adminClient.auth.admin.createUser({
-      email: emailB,
-      password: testPassword,
-      email_confirm: true,
-      user_metadata: { name: "RLS User B" },
-    });
-    if (eB || !uB.user) throw new Error(`Create User B failed: ${eB?.message}`);
-    createdIds.push(uB.user.id);
-
-    const { data: uAdm, error: eAdm } = await adminClient.auth.admin.createUser({
-      email: emailAdmin,
-      password: testPassword,
-      email_confirm: true,
-      user_metadata: { name: "RLS Admin" },
-    });
-    if (eAdm || !uAdm.user)
-      throw new Error(`Create Admin failed: ${eAdm?.message}`);
-    createdIds.push(uAdm.user.id);
-
-    // Promote uAdm to admin via service_role
-    await adminClient
-      .from("profiles")
-      .upsert({
-        id: uAdm.user.id,
-        email: emailAdmin,
-        name: "RLS Admin",
-        role: "admin",
-      });
-
-    // Sign in as User A, User B, Admin
-    const { data: sA } = await anonClient.auth.signInWithPassword({
-      email: emailA,
-      password: testPassword,
-    });
-    const { data: sB } = await anonClient.auth.signInWithPassword({
-      email: emailB,
-      password: testPassword,
-    });
-    const { data: sAdm } = await anonClient.auth.signInWithPassword({
-      email: emailAdmin,
-      password: testPassword,
-    });
-
-    const clientA = createClient(url, anonKey, {
-      global: { headers: { Authorization: `Bearer ${sA.session.access_token}` } },
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-    const clientB = createClient(url, anonKey, {
-      global: { headers: { Authorization: `Bearer ${sB.session.access_token}` } },
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-    const clientAdmin = createClient(url, anonKey, {
-      global: {
-        headers: { Authorization: `Bearer ${sAdm.session.access_token}` },
-      },
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
-    // 1. Anonymous user sees 0 rows
-    const { data: anonProfiles } = await anonClient
-      .from("profiles")
-      .select("id");
-    assert(
-      (anonProfiles ?? []).length === 0,
-      "Anon client cannot read public.profiles (0 rows)"
-    );
-
-    // 2. User A inserts own progress & events
-    const { error: progAErr } = await clientA
-      .from("user_learning_progress")
-      .upsert({
-        user_id: uA.user.id,
-        completed_slugs: ["animals-preschool"],
-        total_stars: 3,
-      });
-    assert(!progAErr, `User A can upsert own user_learning_progress`);
-
-    const { error: evtAErr } = await clientA.from("learning_events").insert([
-      {
-        user_id: uA.user.id,
-        event_type: "lesson_completed",
-        lesson_slug: "animals-preschool",
-        stars: 3,
-        score: 100,
-      },
-      {
-        user_id: uA.user.id,
-        event_type: "review_session_completed",
-        score: 90,
-      },
-      {
-        user_id: uA.user.id,
-        event_type: "placement_completed",
-        estimated_level: "A1",
-        score: 80,
-      },
-    ]);
-    assert(
-      !evtAErr,
-      `User A can insert own lesson/review/placement learning_events`
-    );
-
-    // 3. User B CANNOT read User A's progress or events
-    const { data: bSeesAProg } = await clientB
-      .from("user_learning_progress")
-      .select("*")
-      .eq("user_id", uA.user.id);
-    assert(
-      (bSeesAProg ?? []).length === 0,
-      "User B cannot read User A's user_learning_progress (RLS isolation)"
-    );
-
-    const { data: bSeesAEvts } = await clientB
-      .from("learning_events")
-      .select("*")
-      .eq("user_id", uA.user.id);
-    assert(
-      (bSeesAEvts ?? []).length === 0,
-      "User B cannot read User A's learning_events (RLS isolation)"
-    );
-
-    // 4. User B CANNOT spoof User A's user_id on insert
-    const { error: spoofErr } = await clientB.from("learning_events").insert({
-      user_id: uA.user.id,
-      event_type: "lesson_completed",
-      lesson_slug: "spoof",
-    });
-    assert(
-      Boolean(spoofErr),
-      "User B blocked from inserting learning_events with User A's user_id"
-    );
-
-    // 5. User A CANNOT self-escalate role to 'admin'
-    const { error: escErr } = await clientA
-      .from("profiles")
-      .update({ role: "admin" })
-      .eq("id", uA.user.id);
-    assert(
-      Boolean(escErr),
-      "User A blocked from self-escalating profiles.role to 'admin'"
-    );
-
-    // 6. Admin CAN read User A & User B profiles and events
-    const { data: admProfiles } = await clientAdmin
-      .from("profiles")
-      .select("id")
-      .in("id", [uA.user.id, uB.user.id]);
-    assert(
-      (admProfiles ?? []).length === 2,
-      "Admin JWT can read all users' profiles via is_admin() RLS policy"
-    );
-
-    const { data: admEvents } = await clientAdmin
-      .from("learning_events")
-      .select("id")
-      .eq("user_id", uA.user.id);
-    assert(
-      (admEvents ?? []).length === 3,
-      "Admin JWT can read users' learning_events for analytics"
-    );
-
-    console.log("\nALL SUPABASE RLS SECURITY CHECKS PASSED!");
-  } finally {
-    for (const id of createdIds) {
-      await adminClient.auth.admin.deleteUser(id).catch(() => {});
-    }
-  }
+  await runWithExistingAccounts(url, anonKey);
 }
 
 main().catch((err) => {

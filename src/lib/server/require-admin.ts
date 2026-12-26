@@ -16,7 +16,9 @@ export async function getServerSessionContext(): Promise<{
 } | null> {
   const session = await getSessionPayload();
   if (!session) return null;
-  const user = await findUserByIdRepo(session.userId);
+  const user = await findUserByIdRepo(session.userId, {
+    sbAccessToken: session.sbAccessToken,
+  });
   if (!user) return null;
   return { user, session };
 }

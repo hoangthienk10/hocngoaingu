@@ -1,6 +1,8 @@
 import {
   createSupabaseAdminClient,
   createSupabaseAnonClient,
+  createSupabaseUserClient,
+  hasSupabaseServiceRole,
   isSupabaseConfigured,
 } from "@/lib/server/supabase";
 import {
@@ -74,16 +76,34 @@ function normalizePhoneIdentifier(raw: string): string {
   return digits;
 }
 
+function looksLikePhone(raw: string): boolean {
+  const normalized = normalizePhoneIdentifier(raw);
+  return /^0\d{8,10}$/.test(normalized);
+}
+
+function getSupabaseClientForRequest(sbAccessToken?: string) {
+  if (sbAccessToken) {
+    return createSupabaseUserClient(sbAccessToken);
+  }
+  if (hasSupabaseServiceRole()) {
+    return createSupabaseAdminClient();
+  }
+  return null;
+}
+
 export async function findUserByIdRepo(
-  userId: string
+  userId: string,
+  options?: { sbAccessToken?: string }
 ): Promise<PublicUserProfile | null> {
   if (!isSupabaseConfigured()) {
     const local = findUserByIdServer(userId);
     return local ? toPublicProfile(local) : null;
   }
 
-  const admin = createSupabaseAdminClient();
-  const { data, error } = await admin
+  const client = getSupabaseClientForRequest(options?.sbAccessToken);
+  if (!client) return null;
+
+  const { data, error } = await client
     .from("profiles")
     .select("*")
     .eq("id", userId)
@@ -102,6 +122,7 @@ export async function authenticateUserRepo(
       user: PublicUserProfile;
       provider: "supabase" | "local";
       sbAccessToken?: string;
+      sbRefreshToken?: string;
     }
   | { ok: false; status: number; error: string }
 > {
@@ -129,38 +150,34 @@ export async function authenticateUserRepo(
     return { ok: true, user: toPublicProfile(touched), provider: "local" };
   }
 
-  // Supabase Auth mode: resolve username (e.g. "admin") or phone -> email
-  const admin = createSupabaseAdminClient();
+  // Supabase Auth mode: deterministically resolve email, ADMIN_USERNAME, or phone -> email
   const configuredAdminUsername = (
     process.env.ADMIN_USERNAME || "admin"
   ).toLowerCase();
-  const configuredAdminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const configuredAdminEmail = (
+    process.env.ADMIN_EMAIL || "admin@tienganhchobe.vn"
+  )
+    .trim()
+    .toLowerCase();
 
   let targetEmail: string | null = null;
 
   if (cleaned.includes("@")) {
     targetEmail = cleaned;
-  } else {
+  } else if (cleaned === configuredAdminUsername) {
+    targetEmail = configuredAdminEmail;
+  } else if (looksLikePhone(cleaned)) {
     const normalizedPhone = normalizePhoneIdentifier(cleaned);
+    targetEmail = `phone.${normalizedPhone}@tienganhchobe.vn`;
+  } else if (hasSupabaseServiceRole()) {
+    const admin = createSupabaseAdminClient();
     const { data: byUsername } = await admin
       .from("profiles")
       .select("email")
       .ilike("username", cleaned)
       .maybeSingle();
-
     if (byUsername?.email) {
       targetEmail = String(byUsername.email).toLowerCase();
-    } else if (cleaned === configuredAdminUsername && configuredAdminEmail) {
-      targetEmail = configuredAdminEmail;
-    } else {
-      const { data: byPhone } = await admin
-        .from("profiles")
-        .select("email")
-        .eq("phone", normalizedPhone)
-        .maybeSingle();
-      if (byPhone?.email) {
-        targetEmail = String(byPhone.email).toLowerCase();
-      }
     }
   }
 
@@ -183,12 +200,17 @@ export async function authenticateUserRepo(
     return {
       ok: false,
       status: 401,
-      error: "Mật khẩu chưa chính xác. Vui lòng thử lại.",
+      error: "Thông tin đăng nhập hoặc mật khẩu chưa chính xác.",
     };
   }
 
+  const accessToken = authData.session.access_token;
+  const refreshToken = authData.session.refresh_token;
+  const userClient = createSupabaseUserClient(accessToken);
   const nowIso = new Date().toISOString();
-  const { data: profileRow } = await admin
+
+  // Execute under User JWT (enforces RLS on public.profiles)
+  const { data: profileRow } = await userClient
     .from("profiles")
     .update({ last_active_at: nowIso })
     .eq("id", authData.user.id)
@@ -200,35 +222,42 @@ export async function authenticateUserRepo(
       ok: true,
       user: mapSupabaseProfile(profileRow as SupabaseProfileRow),
       provider: "supabase",
-      sbAccessToken: authData.session.access_token,
+      sbAccessToken: accessToken,
+      sbRefreshToken: refreshToken,
     };
   }
 
-  // Auto-heal missing profile row (never escalates to admin)
-  const { data: inserted } = await admin
+  // Auto-create own profile if missing (RLS policy profiles_insert_own enforces role = 'user')
+  const { data: inserted, error: insertErr } = await userClient
     .from("profiles")
-    .upsert(
-      {
-        id: authData.user.id,
-        email: targetEmail,
-        name:
-          (authData.user.user_metadata?.name as string | undefined) ||
-          targetEmail.split("@")[0],
-        role: "user",
-        verified: true,
-        verified_at: nowIso,
-        last_active_at: nowIso,
-      },
-      { onConflict: "id" }
-    )
+    .insert({
+      id: authData.user.id,
+      email: targetEmail,
+      name:
+        (authData.user.user_metadata?.name as string | undefined) ||
+        targetEmail.split("@")[0],
+      role: "user",
+      verified: true,
+      verified_at: nowIso,
+      last_active_at: nowIso,
+    })
     .select("*")
     .single();
+
+  if (insertErr || !inserted) {
+    return {
+      ok: false,
+      status: 500,
+      error: "Không thể khởi tạo hồ sơ người dùng từ Supabase.",
+    };
+  }
 
   return {
     ok: true,
     user: mapSupabaseProfile(inserted as SupabaseProfileRow),
     provider: "supabase",
-    sbAccessToken: authData.session.access_token,
+    sbAccessToken: accessToken,
+    sbRefreshToken: refreshToken,
   };
 }
 
@@ -246,6 +275,7 @@ export async function registerUserRepo(input: {
       user: PublicUserProfile;
       provider: "supabase" | "local";
       sbAccessToken?: string;
+      sbRefreshToken?: string;
     }
   | { ok: false; status: number; error: string }
 > {
@@ -257,7 +287,6 @@ export async function registerUserRepo(input: {
     return { ok: true, user: toPublicProfile(created.user), provider: "local" };
   }
 
-  const admin = createSupabaseAdminClient();
   const nowIso = new Date().toISOString();
   const normalizedPhone =
     input.contactType === "phone"
@@ -266,49 +295,7 @@ export async function registerUserRepo(input: {
   const email =
     input.contactType === "email"
       ? input.contact.trim().toLowerCase()
-      : `${(normalizedPhone ?? input.contact).replace(/\D/g, "")}@phone.tienganhchobe.vn`;
-
-  // Check duplicate email or phone
-  const { data: existing } = await admin
-    .from("profiles")
-    .select("id")
-    .or(
-      normalizedPhone
-        ? `email.eq.${email},phone.eq.${normalizedPhone}`
-        : `email.eq.${email}`
-    )
-    .limit(1);
-
-  if (existing && existing.length > 0) {
-    return {
-      ok: false,
-      status: 409,
-      error:
-        input.contactType === "phone"
-          ? "Số điện thoại này đã được đăng ký."
-          : "Email này đã được đăng ký.",
-    };
-  }
-
-  const { data: createdAuth, error: createErr } =
-    await admin.auth.admin.createUser({
-      email,
-      password: input.password,
-      email_confirm: true,
-      user_metadata: {
-        name: input.name.trim(),
-        stage: input.stage,
-        mascot: input.mascot,
-      },
-    });
-
-  if (createErr || !createdAuth.user) {
-    return {
-      ok: false,
-      status: 409,
-      error: createErr?.message || "Không thể tạo tài khoản Supabase Auth.",
-    };
-  }
+      : `phone.${(normalizedPhone ?? input.contact).replace(/\D/g, "")}@tienganhchobe.vn`;
 
   const initialLevel: EstimatedCefrLevel =
     input.stage === "preschool"
@@ -317,59 +304,153 @@ export async function registerUserRepo(input: {
       ? "A1"
       : "A2";
 
-  // SECURITY: Always enforce role = "user" on self-registration
-  const { data: profileRow, error: profileErr } = await admin
-    .from("profiles")
-    .upsert(
-      {
-        id: createdAuth.user.id,
-        username: null,
-        email,
-        phone: normalizedPhone,
-        contact_type: input.contactType,
-        verified: true,
-        verified_at: input.verifiedAt ?? nowIso,
-        name: input.name.trim(),
-        role: "user",
-        estimated_level: initialLevel,
-        completed_lessons_count: 0,
-        stage: input.stage,
-        mascot: input.mascot,
-        created_at: nowIso,
-        last_active_at: nowIso,
-      },
-      { onConflict: "id" }
-    )
-    .select("*")
-    .single();
+  const anon = createSupabaseAnonClient();
+  let userId: string;
+  let accessToken: string | undefined;
+  let refreshToken: string | undefined;
 
-  if (profileErr || !profileRow) {
+  if (hasSupabaseServiceRole()) {
+    const admin = createSupabaseAdminClient();
+    const { data: createdAuth, error: createErr } =
+      await admin.auth.admin.createUser({
+        email,
+        password: input.password,
+        email_confirm: true,
+        user_metadata: {
+          name: input.name.trim(),
+          stage: input.stage,
+          mascot: input.mascot,
+          phone: normalizedPhone,
+          contact_type: input.contactType,
+        },
+      });
+
+    if (createErr || !createdAuth.user) {
+      return {
+        ok: false,
+        status: 409,
+        error:
+          createErr?.message ||
+          "Email hoặc Số điện thoại này đã được đăng ký.",
+      };
+    }
+
+    userId = createdAuth.user.id;
+    const { data: sessionData } = await anon.auth.signInWithPassword({
+      email,
+      password: input.password,
+    });
+    accessToken = sessionData.session?.access_token;
+    refreshToken = sessionData.session?.refresh_token;
+  } else {
+    // RLS-first public signUp (DB trigger private.handle_new_auth_user creates profiles row with role='user')
+    const { data: signUpData, error: signUpErr } = await anon.auth.signUp({
+      email,
+      password: input.password,
+      options: {
+        data: {
+          name: input.name.trim(),
+          stage: input.stage,
+          mascot: input.mascot,
+          phone: normalizedPhone,
+          contact_type: input.contactType,
+        },
+      },
+    });
+
+    if (signUpErr || !signUpData.user) {
+      return {
+        ok: false,
+        status: 409,
+        error:
+          signUpErr?.message || "Email hoặc Số điện thoại này đã được đăng ký.",
+      };
+    }
+
+    userId = signUpData.user.id;
+    accessToken = signUpData.session?.access_token;
+    refreshToken = signUpData.session?.refresh_token;
+
+    if (!accessToken) {
+      // Attempt immediate sign-in (works when email autoconfirm is enabled)
+      const { data: signInData } = await anon.auth.signInWithPassword({
+        email,
+        password: input.password,
+      });
+      accessToken = signInData.session?.access_token;
+      refreshToken = signInData.session?.refresh_token;
+    }
+
+    if (!accessToken) {
+      return {
+        ok: false,
+        status: 202,
+        error:
+          "Tài khoản đã được tạo! Vui lòng mở Email để xác nhận đường dẫn kích hoạt từ Supabase rồi đăng nhập.",
+      };
+    }
+  }
+
+  const client = getSupabaseClientForRequest(accessToken);
+  if (!client) {
     return {
       ok: false,
       status: 500,
-      error: profileErr?.message || "Không thể tạo hồ sơ người dùng.",
+      error: "Không thể thiết lập phiên Supabase sau khi đăng ký.",
     };
   }
 
-  // Sign in to obtain a real Supabase JWT for RLS-scoped queries
-  const anon = createSupabaseAnonClient();
-  const { data: sessionData } = await anon.auth.signInWithPassword({
-    email,
-    password: input.password,
-  });
+  const { data: profileRow } = await client
+    .from("profiles")
+    .update({
+      name: input.name.trim(),
+      phone: normalizedPhone,
+      contact_type: input.contactType,
+      stage: input.stage,
+      mascot: input.mascot,
+      estimated_level: initialLevel,
+      verified: true,
+      verified_at: input.verifiedAt ?? nowIso,
+      last_active_at: nowIso,
+    })
+    .eq("id", userId)
+    .select("*")
+    .maybeSingle();
+
+  if (profileRow) {
+    return {
+      ok: true,
+      user: mapSupabaseProfile(profileRow as SupabaseProfileRow),
+      provider: "supabase",
+      sbAccessToken: accessToken,
+      sbRefreshToken: refreshToken,
+    };
+  }
+
+  // Fallback read if trigger just inserted the row
+  const loaded = await findUserByIdRepo(userId, { sbAccessToken: accessToken });
+  if (!loaded) {
+    return {
+      ok: false,
+      status: 500,
+      error: "Không thể đọc hồ sơ vừa tạo trên Supabase.",
+    };
+  }
 
   return {
     ok: true,
-    user: mapSupabaseProfile(profileRow as SupabaseProfileRow),
+    user: loaded,
     provider: "supabase",
-    sbAccessToken: sessionData.session?.access_token,
+    sbAccessToken: accessToken,
+    sbRefreshToken: refreshToken,
   };
 }
 
 export async function changePasswordRepo(
   userId: string,
   currentPassword: string,
-  newPassword: string
+  newPassword: string,
+  options?: { sbAccessToken?: string }
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   if (newPassword.length < 8) {
     return {
@@ -383,18 +464,21 @@ export async function changePasswordRepo(
     return changeUserPasswordServer(userId, currentPassword, newPassword);
   }
 
-  const profile = await findUserByIdRepo(userId);
+  const profile = await findUserByIdRepo(userId, {
+    sbAccessToken: options?.sbAccessToken,
+  });
   if (!profile) {
     return { ok: false, status: 404, error: "Không tìm thấy tài khoản." };
   }
 
-  // Verify current password against Supabase Auth before updating
+  // Verify current password via Supabase Auth and obtain an active auth session
   const anon = createSupabaseAnonClient();
-  const { error: verifyErr } = await anon.auth.signInWithPassword({
-    email: profile.email,
-    password: currentPassword,
-  });
-  if (verifyErr) {
+  const { data: signInData, error: verifyErr } =
+    await anon.auth.signInWithPassword({
+      email: profile.email,
+      password: currentPassword,
+    });
+  if (verifyErr || !signInData.session) {
     return {
       ok: false,
       status: 401,
@@ -402,8 +486,7 @@ export async function changePasswordRepo(
     };
   }
 
-  const admin = createSupabaseAdminClient();
-  const { error: updateErr } = await admin.auth.admin.updateUserById(userId, {
+  const { error: updateErr } = await anon.auth.updateUser({
     password: newPassword,
   });
   if (updateErr) {
@@ -417,20 +500,27 @@ export async function changePasswordRepo(
   return { ok: true };
 }
 
-export async function listAdminUsersRepo(params: {
-  q: string;
-  roleFilter: string;
-  levelFilter: string;
-  page: number;
-  pageSize: number;
-}): Promise<AdminUsersApiResponse> {
+export async function listAdminUsersRepo(
+  params: {
+    q: string;
+    roleFilter: string;
+    levelFilter: string;
+    page: number;
+    pageSize: number;
+  },
+  options?: { sbAccessToken?: string }
+): Promise<AdminUsersApiResponse> {
   let allUsers: PublicUserProfile[];
 
   if (!isSupabaseConfigured()) {
     allUsers = listAllUsersServer().map(toPublicProfile);
   } else {
-    const admin = createSupabaseAdminClient();
-    const { data, error } = await admin
+    // Uses Admin JWT (RLS policy profiles_select_own_or_admin enforces private.is_admin()!)
+    const client = getSupabaseClientForRequest(options?.sbAccessToken);
+    if (!client) {
+      throw new Error("Thiếu phiên Supabase để truy vấn danh sách người dùng.");
+    }
+    const { data, error } = await client
       .from("profiles")
       .select("*")
       .order("created_at", { ascending: false });
@@ -502,7 +592,8 @@ export async function listAdminUsersRepo(params: {
 export async function updateUserRoleRepo(
   targetUserId: string,
   nextRole: UserRole,
-  actingAdminId: string
+  actingAdminId: string,
+  options?: { sbAccessToken?: string }
 ): Promise<
   | { ok: true; user: PublicUserProfile }
   | { ok: false; status: number; error: string }
@@ -513,8 +604,16 @@ export async function updateUserRoleRepo(
     return { ok: true, user: toPublicProfile(res.user) };
   }
 
-  const admin = createSupabaseAdminClient();
-  const { data: target, error: findErr } = await admin
+  const client = getSupabaseClientForRequest(options?.sbAccessToken);
+  if (!client) {
+    return {
+      ok: false,
+      status: 401,
+      error: "Thiếu phiên quản trị Supabase hợp lệ.",
+    };
+  }
+
+  const { data: target, error: findErr } = await client
     .from("profiles")
     .select("*")
     .eq("id", targetUserId)
@@ -526,7 +625,7 @@ export async function updateUserRoleRepo(
 
   const targetRow = target as SupabaseProfileRow;
   if (targetRow.role === "admin" && nextRole === "user") {
-    const { count } = await admin
+    const { count } = await client
       .from("profiles")
       .select("id", { count: "exact", head: true })
       .eq("role", "admin");
@@ -543,7 +642,7 @@ export async function updateUserRoleRepo(
     }
   }
 
-  const { data: updated, error: updErr } = await admin
+  const { data: updated, error: updErr } = await client
     .from("profiles")
     .update({ role: nextRole })
     .eq("id", targetUserId)
@@ -551,10 +650,11 @@ export async function updateUserRoleRepo(
     .single();
 
   if (updErr || !updated) {
+    const msg = updErr?.message || "Không thể cập nhật vai trò người dùng.";
     return {
       ok: false,
-      status: 500,
-      error: updErr?.message || "Không thể cập nhật vai trò người dùng.",
+      status: msg.toLowerCase().includes("last admin") ? 400 : 500,
+      error: msg,
     };
   }
 
@@ -573,15 +673,20 @@ export async function updateUserProfileRepo(
     estimatedLevel?: EstimatedCefrLevel;
     completedLessonsCount?: number;
     touchActive?: boolean;
-  }
+  },
+  options?: { sbAccessToken?: string }
 ): Promise<PublicUserProfile | null> {
   if (!isSupabaseConfigured()) {
     const updated = updateUserProfileServer(userId, patch);
     return updated ? toPublicProfile(updated) : null;
   }
 
-  const admin = createSupabaseAdminClient();
-  const current = await findUserByIdRepo(userId);
+  const client = getSupabaseClientForRequest(options?.sbAccessToken);
+  if (!client) return null;
+
+  const current = await findUserByIdRepo(userId, {
+    sbAccessToken: options?.sbAccessToken,
+  });
   if (!current) return null;
 
   const updateBody: Record<string, unknown> = {};
@@ -601,7 +706,7 @@ export async function updateUserProfileRepo(
     updateBody.last_active_at = new Date().toISOString();
   }
 
-  const { data, error } = await admin
+  const { data, error } = await client
     .from("profiles")
     .update(updateBody)
     .eq("id", userId)

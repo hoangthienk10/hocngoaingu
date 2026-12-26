@@ -359,13 +359,17 @@ export async function upsertUserLearningProgressRepo(
   }
 
   // Sync aggregate profile counters for /admin KPIs
-  await updateUserProfileRepo(userId, {
-    completedLessonsCount: nextProgress.completedSlugs.length,
-    ...(nextProgress.lastPlacementLevel
-      ? { estimatedLevel: nextProgress.lastPlacementLevel }
-      : {}),
-    touchActive: true,
-  });
+  await updateUserProfileRepo(
+    userId,
+    {
+      completedLessonsCount: nextProgress.completedSlugs.length,
+      ...(nextProgress.lastPlacementLevel
+        ? { estimatedLevel: nextProgress.lastPlacementLevel }
+        : {}),
+      touchActive: true,
+    },
+    { sbAccessToken: options?.sbAccessToken }
+  );
 
   return getUserLearningStateRepo(userId, {
     sbAccessToken: options?.sbAccessToken,
@@ -514,13 +518,17 @@ export async function recordLearningEventRepo(
   }
 
   // Keep profiles table KPIs synchronized for /admin dashboard
-  await updateUserProfileRepo(userId, {
-    completedLessonsCount: nextProgress.completedSlugs.length,
-    ...(input.eventType === "placement_completed" && input.estimatedLevel
-      ? { estimatedLevel: input.estimatedLevel }
-      : {}),
-    touchActive: true,
-  });
+  await updateUserProfileRepo(
+    userId,
+    {
+      completedLessonsCount: nextProgress.completedSlugs.length,
+      ...(input.eventType === "placement_completed" && input.estimatedLevel
+        ? { estimatedLevel: input.estimatedLevel }
+        : {}),
+      touchActive: true,
+    },
+    { sbAccessToken: options?.sbAccessToken }
+  );
 
   return {
     backend: getActiveDataBackend(),

@@ -16,6 +16,7 @@ export interface SessionPayload {
   role: "user" | "admin";
   provider?: "supabase" | "local";
   sbAccessToken?: string;
+  sbRefreshToken?: string;
   iat: number;
   exp: number;
 }
@@ -30,7 +31,11 @@ function signData(encodedPayload: string): string {
 export function createSessionToken(
   userId: string,
   role: "user" | "admin",
-  options?: { provider?: "supabase" | "local"; sbAccessToken?: string }
+  options?: {
+    provider?: "supabase" | "local";
+    sbAccessToken?: string;
+    sbRefreshToken?: string;
+  }
 ): string {
   const now = Math.floor(Date.now() / 1000);
   const payload: SessionPayload = {
@@ -38,6 +43,9 @@ export function createSessionToken(
     role,
     provider: options?.provider ?? "local",
     ...(options?.sbAccessToken ? { sbAccessToken: options.sbAccessToken } : {}),
+    ...(options?.sbRefreshToken
+      ? { sbRefreshToken: options.sbRefreshToken }
+      : {}),
     iat: now,
     exp: now + SESSION_MAX_AGE_SECONDS,
   };
@@ -78,7 +86,11 @@ export function verifySessionToken(token: string): SessionPayload | null {
 export async function setSessionCookie(
   userId: string,
   role: "user" | "admin",
-  options?: { provider?: "supabase" | "local"; sbAccessToken?: string }
+  options?: {
+    provider?: "supabase" | "local";
+    sbAccessToken?: string;
+    sbRefreshToken?: string;
+  }
 ): Promise<void> {
   const token = createSessionToken(userId, role, options);
   const cookieStore = await cookies();

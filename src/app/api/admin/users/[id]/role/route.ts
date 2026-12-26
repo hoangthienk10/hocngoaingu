@@ -31,7 +31,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
 
     const nextRole: UserRole = body.role;
-    const result = await updateUserRoleRepo(id, nextRole, auth.user.id);
+    const result = await updateUserRoleRepo(id, nextRole, auth.user.id, {
+      sbAccessToken: auth.session.sbAccessToken,
+    });
 
     if (!result.ok) {
       return NextResponse.json(

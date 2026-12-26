@@ -1,4 +1,11 @@
+import dns from "node:dns";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+try {
+  dns.setDefaultResultOrder("ipv4first");
+} catch {
+  // Ignore on runtimes that do not support setDefaultResultOrder
+}
 
 function isNonPlaceholder(val: string | undefined): val is string {
   if (!val) return false;
@@ -19,21 +26,21 @@ function isNonPlaceholder(val: string | undefined): val is string {
 export function getSupabaseConfig(): {
   url: string;
   anonKey: string;
-  serviceRoleKey: string;
+  serviceRoleKey: string | null;
 } | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const anonKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-  if (
-    isNonPlaceholder(url) &&
-    isNonPlaceholder(anonKey) &&
-    isNonPlaceholder(serviceRoleKey)
-  ) {
+  if (isNonPlaceholder(url) && isNonPlaceholder(anonKey)) {
     return {
       url: url.trim().replace(/\/+$/, ""),
       anonKey: anonKey.trim(),
-      serviceRoleKey: serviceRoleKey.trim(),
+      serviceRoleKey: isNonPlaceholder(serviceRoleKey)
+        ? serviceRoleKey.trim()
+        : null,
     };
   }
   return null;
@@ -43,19 +50,22 @@ export function isSupabaseConfigured(): boolean {
   return getSupabaseConfig() !== null;
 }
 
+export function hasSupabaseServiceRole(): boolean {
+  return Boolean(getSupabaseConfig()?.serviceRoleKey);
+}
+
 export function getActiveDataBackend(): "supabase" | "local-db" {
   return isSupabaseConfigured() ? "supabase" : "local-db";
 }
 
 /**
- * Server-only Supabase Admin client (bypasses RLS).
- * ONLY use inside verified server-side routes (after session/admin checks).
+ * Server-only Supabase Admin client (bypasses RLS) when SUPABASE_SERVICE_ROLE_KEY is present.
  */
 export function createSupabaseAdminClient(): SupabaseClient {
   const cfg = getSupabaseConfig();
-  if (!cfg) {
+  if (!cfg || !cfg.serviceRoleKey) {
     throw new Error(
-      "Supabase is not configured (missing NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, or SUPABASE_SERVICE_ROLE_KEY)."
+      "Supabase service_role client unavailable: missing SUPABASE_SERVICE_ROLE_KEY."
     );
   }
   return createClient(cfg.url, cfg.serviceRoleKey, {
@@ -67,7 +77,7 @@ export function createSupabaseAdminClient(): SupabaseClient {
 }
 
 /**
- * Server-side Supabase Anon client (used for signInWithPassword verification).
+ * Server-side Supabase Anon / Publishable client (used for signUp / signInWithPassword).
  */
 export function createSupabaseAnonClient(): SupabaseClient {
   const cfg = getSupabaseConfig();

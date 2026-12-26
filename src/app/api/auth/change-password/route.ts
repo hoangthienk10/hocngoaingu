@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { changePasswordRepo } from "@/lib/server/auth-repository";
-import { getServerSessionUser } from "@/lib/server/require-admin";
+import { getServerSessionContext } from "@/lib/server/require-admin";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
-    const sessionUser = await getServerSessionUser();
-    if (!sessionUser) {
+    const ctx = await getServerSessionContext();
+    if (!ctx) {
       return NextResponse.json(
         { ok: false, error: "Unauthorized: Vui lòng đăng nhập." },
         { status: 401 }
@@ -43,9 +43,10 @@ export async function POST(request: Request) {
     }
 
     const result = await changePasswordRepo(
-      sessionUser.id,
+      ctx.user.id,
       currentPassword,
-      newPassword
+      newPassword,
+      { sbAccessToken: ctx.session.sbAccessToken }
     );
     if (!result.ok) {
       return NextResponse.json(

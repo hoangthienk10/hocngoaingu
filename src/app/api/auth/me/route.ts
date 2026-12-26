@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { updateUserProfileRepo } from "@/lib/server/auth-repository";
-import { getServerSessionUser } from "@/lib/server/require-admin";
+import {
+  getServerSessionContext,
+  getServerSessionUser,
+} from "@/lib/server/require-admin";
 import { getActiveDataBackend } from "@/lib/server/supabase";
 import type { EstimatedCefrLevel } from "@/types/admin";
 import type { KidStage, MascotId } from "@/types/kids";
@@ -17,8 +20,8 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const current = await getServerSessionUser();
-  if (!current) {
+  const ctx = await getServerSessionContext();
+  if (!ctx) {
     return NextResponse.json(
       { ok: false, error: "Unauthorized" },
       { status: 401 }
@@ -34,14 +37,18 @@ export async function PATCH(request: Request) {
       completedLessonsCount?: number;
     };
 
-    const updated = await updateUserProfileRepo(current.id, {
-      name: body.name,
-      stage: body.stage,
-      mascot: body.mascot,
-      estimatedLevel: body.estimatedLevel,
-      completedLessonsCount: body.completedLessonsCount,
-      touchActive: true,
-    });
+    const updated = await updateUserProfileRepo(
+      ctx.user.id,
+      {
+        name: body.name,
+        stage: body.stage,
+        mascot: body.mascot,
+        estimatedLevel: body.estimatedLevel,
+        completedLessonsCount: body.completedLessonsCount,
+        touchActive: true,
+      },
+      { sbAccessToken: ctx.session.sbAccessToken }
+    );
 
     if (!updated) {
       return NextResponse.json(
