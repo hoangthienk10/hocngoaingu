@@ -12,10 +12,10 @@ import {
   KeyRound,
   LogOut,
   Mail,
+  MailCheck,
   Phone,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import {
@@ -30,24 +30,42 @@ interface KidsAuthFormProps {
   mode: "login" | "register";
 }
 
+interface VerificationCapabilities {
+  emailProvider: "resend" | "smtp" | "supabase" | null;
+  smsProvider: "twilio" | "esms" | null;
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+}
+
 const MASCOT_IDS: MascotId[] = ["bunny", "bear", "dino", "cat", "fox", "panda"];
+
+const PROVIDER_BADGE: Record<string, string> = {
+  supabase: "Supabase Email thật",
+  resend: "Resend Email thật",
+  smtp: "SMTP Email thật",
+  twilio: "Twilio SMS thật",
+  esms: "eSMS.vn thật",
+};
 
 export function KidsAuthForm({ mode }: KidsAuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next");
+  const authErrorParam = searchParams.get("error");
   const {
     account,
     isAuthReady,
-    isContactTaken,
     registerVerified,
     loginWithContact,
     quickDemoLogin,
     logout,
+    refreshSession,
   } = useKidsAuth();
 
-  // Registration state
-  const [contactType, setContactType] = useState<ContactType>("phone");
+  const [caps, setCaps] = useState<VerificationCapabilities | null>(null);
+
+  // Registration state (default to Email since real Email verification works out of the box)
+  const [contactType, setContactType] = useState<ContactType>("email");
   const [childName, setChildName] = useState("");
   const [contactInput, setContactInput] = useState("");
   const [password, setPassword] = useState("");
@@ -55,16 +73,43 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
   const [stage, setStage] = useState<KidStage>("primary_1_2");
   const [mascot, setMascot] = useState<MascotId>("bunny");
 
-  // OTP Step 2 state
+  // Real Verification Step 2 state
   const [otpStep, setOtpStep] = useState<1 | 2>(1);
+  const [otpMode, setOtpMode] = useState<"custom_otp" | "supabase_email">(
+    "supabase_email"
+  );
+  const [activeProvider, setActiveProvider] = useState<string>("");
   const [otpCode, setOtpCode] = useState("");
   const [maskedContact, setMaskedContact] = useState("");
   const [normalizedContact, setNormalizedContact] = useState("");
-  const [demoOtpHint, setDemoOtpHint] = useState<string | null>(null);
+  const [step2Message, setStep2Message] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
 
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    authErrorParam === "email_verify_expired"
+      ? "Đường dẫn xác thực email đã hết hạn hoặc đã được dùng. Phụ huynh hãy đăng nhập hoặc yêu cầu gửi lại."
+      : authErrorParam === "email_verify_failed"
+      ? "Không thể xác thực liên kết email. Vui lòng thử lại."
+      : null
+  );
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (mode !== "register") return;
+    fetch("/api/auth/verification-config", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: (VerificationCapabilities & { ok?: boolean }) | null) => {
+        if (data?.ok) {
+          setCaps({
+            emailProvider: data.emailProvider,
+            smsProvider: data.smsProvider,
+            emailEnabled: data.emailEnabled,
+            smsEnabled: data.smsEnabled,
+          });
+        }
+      })
+      .catch(() => {});
+  }, [mode]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -125,25 +170,19 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
     );
   }
 
-  const handleRequestOtp = async (e?: React.FormEvent) => {
+  const handleRequestOtp = async (e?: React.FormEvent, isResend = false) => {
     e?.preventDefault();
     setError(null);
 
-    if (childName.trim().length < 2) {
-      setError("Phụ huynh hãy nhập tên của bé (tối thiểu 2 ký tự).");
-      return;
-    }
-    if (password.length < 6) {
-      setError("Mật khẩu cần có ít nhất 6 ký tự.");
-      return;
-    }
-    if (isContactTaken(contactInput, contactType)) {
-      setError(
-        contactType === "phone"
-          ? "Số điện thoại này đã có tài khoản. Phụ huynh hãy chuyển sang Đăng nhập!"
-          : "Email này đã có tài khoản. Phụ huynh hãy chuyển sang Đăng nhập!"
-      );
-      return;
+    if (!isResend) {
+      if (childName.trim().length < 2) {
+        setError("Phụ huynh hãy nhập tên của bé (tối thiểu 2 ký tự).");
+        return;
+      }
+      if (password.length < 6) {
+        setError("Mật khẩu cần có ít nhất 6 ký tự.");
+        return;
+      }
     }
 
     setLoading(true);
@@ -152,30 +191,46 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contact: contactInput,
+          contact: isResend ? normalizedContact || contactInput : contactInput,
           contactType,
+          resend: isResend,
+          name: childName,
+          password,
+          stage,
+          mascot,
         }),
       });
       const data = (await res.json()) as {
         ok: boolean;
         error?: string;
+        mode?: "custom_otp" | "supabase_email" | "instant_session";
+        provider?: string;
         maskedContact?: string;
         normalizedContact?: string;
-        demoOtp?: string;
+        message?: string;
       };
 
       if (!res.ok || !data.ok) {
-        setError(data.error ?? "Không thể gửi mã xác thực.");
+        setError(data.error ?? "Không thể gửi xác thực lúc này.");
         return;
       }
 
+      if (data.mode === "instant_session") {
+        await refreshSession();
+        router.push("/ho-so?verified=1");
+        router.refresh();
+        return;
+      }
+
+      setOtpMode(data.mode === "custom_otp" ? "custom_otp" : "supabase_email");
+      setActiveProvider(data.provider ?? "");
       setMaskedContact(data.maskedContact ?? contactInput);
       setNormalizedContact(data.normalizedContact ?? contactInput);
-      setDemoOtpHint(data.demoOtp ?? null);
+      setStep2Message(data.message ?? null);
       setResendCooldown(20);
       setOtpStep(2);
     } catch {
-      setError("Lỗi kết nối khi gửi mã xác thực OTP.");
+      setError("Lỗi kết nối khi gửi yêu cầu xác thực.");
     } finally {
       setLoading(false);
     }
@@ -194,19 +249,30 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
           contact: normalizedContact,
           contactType,
           code: otpCode,
+          mode: otpMode,
         }),
       });
       const verifyData = (await verifyRes.json()) as {
         ok: boolean;
         error?: string;
         verifiedAt?: string;
+        sessionCreated?: boolean;
       };
 
       if (!verifyRes.ok || !verifyData.ok) {
-        setError(verifyData.error ?? "Mã OTP không đúng.");
+        setError(verifyData.error ?? "Mã xác thực không đúng.");
         return;
       }
 
+      // If Supabase Auth verifyOtp already confirmed account & created session
+      if (verifyData.sessionCreated) {
+        await refreshSession();
+        router.push("/ho-so?verified=1");
+        router.refresh();
+        return;
+      }
+
+      // Otherwise complete registration using server-verified OTP proof cookie
       const regRes = await registerVerified({
         childName,
         parentContact: normalizedContact,
@@ -222,7 +288,8 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
         return;
       }
 
-      router.push("/ho-so");
+      router.push("/ho-so?verified=1");
+      router.refresh();
     } catch {
       setError("Có lỗi xảy ra khi xác thực mã OTP.");
     } finally {
@@ -265,12 +332,14 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
             {mode === "register"
               ? otpStep === 1
                 ? "Đăng ký tài khoản Tiếng anh cho bé"
+                : otpMode === "supabase_email"
+                ? "Xác thực Email phụ huynh"
                 : "Nhập mã xác thực OTP 6 số"
               : "Đăng nhập Tiếng anh cho bé"}
           </h1>
           <p className="text-xs sm:text-sm font-semibold text-slate-500">
             {mode === "register"
-              ? "Hỗ trợ xác thực đăng ký an toàn qua Số điện thoại hoặc Email của phụ huynh"
+              ? "Xác thực thật qua Email (Supabase / Resend / SMTP) hoặc SMS (Twilio / eSMS.vn)"
               : "Đăng nhập bằng Email, Tên đăng nhập (username) hoặc Số điện thoại"}
           </p>
         </div>
@@ -312,29 +381,13 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
 
         {/* REGISTER STEP 1 */}
         {mode === "register" && otpStep === 1 && (
-          <form onSubmit={handleRequestOtp} className="space-y-4">
-            {/* Phone vs Email Selector */}
+          <form onSubmit={(e) => handleRequestOtp(e, false)} className="space-y-4">
+            {/* Email vs Phone Selector with Real Provider Status */}
             <div className="space-y-1.5">
               <span className="block text-xs font-extrabold text-slate-600">
-                Chọn hình thức xác thực tài khoản
+                Chọn kênh xác thực thật
               </span>
               <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContactType("phone");
-                    setContactInput("");
-                    setError(null);
-                  }}
-                  className={`inline-flex items-center justify-center gap-2 rounded-2xl border-2 py-2.5 text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
-                    contactType === "phone"
-                      ? "border-sky-500 bg-sky-50 text-sky-800"
-                      : "border-slate-200 bg-white text-slate-600"
-                  }`}
-                >
-                  <Phone className="h-4 w-4" />
-                  Số điện thoại
-                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -342,17 +395,71 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
                     setContactInput("");
                     setError(null);
                   }}
-                  className={`inline-flex items-center justify-center gap-2 rounded-2xl border-2 py-2.5 text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl border-2 py-2.5 px-2 transition-all cursor-pointer ${
                     contactType === "email"
                       ? "border-sky-500 bg-sky-50 text-sky-800"
                       : "border-slate-200 bg-white text-slate-600"
                   }`}
                 >
-                  <Mail className="h-4 w-4" />
-                  Email phụ huynh
+                  <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
+                    <Mail className="h-4 w-4" />
+                    Email phụ huynh
+                  </span>
+                  <span className="text-[10px] font-bold text-emerald-600">
+                    {caps?.emailProvider
+                      ? `✓ ${PROVIDER_BADGE[caps.emailProvider]}`
+                      : "✓ Xác thực thật"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContactType("phone");
+                    setContactInput("");
+                    setError(null);
+                  }}
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-2xl border-2 py-2.5 px-2 transition-all cursor-pointer ${
+                    contactType === "phone"
+                      ? "border-sky-500 bg-sky-50 text-sky-800"
+                      : "border-slate-200 bg-white text-slate-600"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
+                    <Phone className="h-4 w-4" />
+                    Số điện thoại
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold ${
+                      caps?.smsEnabled ? "text-emerald-600" : "text-amber-600"
+                    }`}
+                  >
+                    {caps?.smsProvider
+                      ? `✓ ${PROVIDER_BADGE[caps.smsProvider]}`
+                      : "Chờ SMS API key"}
+                  </span>
                 </button>
               </div>
             </div>
+
+            {contactType === "phone" && caps && !caps.smsEnabled && (
+              <div className="rounded-2xl border-2 border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-amber-800">
+                Cổng SMS thật (Twilio / eSMS.vn) chưa được gắn API key trên
+                server. Phụ huynh có thể chuyển sang tab{" "}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContactType("email");
+                    setContactInput("");
+                    setError(null);
+                  }}
+                  className="underline font-black text-sky-700 cursor-pointer"
+                >
+                  Email phụ huynh
+                </button>{" "}
+                để nhận xác thực thật ngay lập tức.
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
@@ -403,8 +510,8 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
                 className="block text-xs font-extrabold text-slate-700"
               >
                 {contactType === "phone"
-                  ? "Số điện thoại Việt Nam (nhận mã OTP)"
-                  : "Địa chỉ Email (nhận mã OTP)"}
+                  ? "Số điện thoại Việt Nam (nhận SMS OTP thật)"
+                  : "Địa chỉ Email thật của phụ huynh"}
               </label>
               <input
                 id="kid-contact"
@@ -490,37 +597,46 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
               <ShieldCheck className="h-5 w-5" />
               <span>
                 {loading
-                  ? "Đang gửi mã xác thực..."
-                  : `Gửi mã xác thực OTP qua ${
-                      contactType === "phone" ? "SĐT" : "Email"
-                    }`}
+                  ? "Đang gửi xác thực..."
+                  : contactType === "phone"
+                  ? "Gửi mã SMS OTP thật"
+                  : "Gửi xác thực tới Email thật"}
               </span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
         )}
 
-        {/* REGISTER STEP 2: OTP VERIFICATION */}
+        {/* REGISTER STEP 2: REAL EMAIL / SMS VERIFICATION */}
         {mode === "register" && otpStep === 2 && (
           <form onSubmit={handleVerifyAndRegister} className="space-y-5">
-            <div className="rounded-2xl border-2 border-sky-200 bg-sky-50 p-4 text-center space-y-1">
-              <p className="text-xs font-bold text-sky-800">
-                Mã xác thực 6 chữ số đã được gửi tới{" "}
-                {contactType === "phone" ? "số điện thoại" : "email"}:
+            <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50 p-4 text-center space-y-1.5">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-0.5 text-[11px] font-black text-emerald-700 shadow-2xs">
+                <MailCheck className="h-3.5 w-3.5" />
+                <span>
+                  {PROVIDER_BADGE[activeProvider] || "Xác thực thật"}
+                </span>
+              </div>
+              <p className="text-xs font-bold text-emerald-900">
+                {step2Message ??
+                  `Đã gửi xác thực thật tới ${maskedContact}.`}
               </p>
               <p className="text-base font-black text-slate-900">
                 {maskedContact}
               </p>
             </div>
 
-            {demoOtpHint && (
-              <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-3.5 text-center space-y-1">
-                <p className="text-[11px] font-extrabold text-amber-800 flex items-center justify-center gap-1">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Mã OTP thử nghiệm (chế độ localhost chưa nối SMS/SMTP):
+            {otpMode === "supabase_email" && (
+              <div className="rounded-2xl border-2 border-sky-200 bg-sky-50 p-3.5 text-xs font-bold text-sky-900 space-y-1 leading-relaxed">
+                <p>
+                  <strong>Cách 1 (Nhanh nhất):</strong> Mở hộp thư{" "}
+                  <span className="underline">{maskedContact}</span> (kiểm tra
+                  cả mục Spam) và nhấn vào nút <strong>Confirm your mail</strong>{" "}
+                  — trình duyệt sẽ tự động đăng nhập vào Góc của bé.
                 </p>
-                <p className="font-mono text-2xl font-black tracking-[0.3em] text-orange-600">
-                  {demoOtpHint}
+                <p>
+                  <strong>Cách 2:</strong> Nếu email có kèm mã OTP 6 chữ số,
+                  nhập trực tiếp mã vào ô bên dưới:
                 </p>
               </div>
             )}
@@ -530,7 +646,8 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
                 htmlFor="otp-code"
                 className="block text-xs font-extrabold text-slate-700 text-center"
               >
-                Nhập 6 chữ số OTP để hoàn tất xác thực
+                Nhập 6 chữ số OTP nhận được từ{" "}
+                {contactType === "phone" ? "tin nhắn SMS" : "Email"}
               </label>
               <input
                 id="otp-code"
@@ -556,7 +673,7 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
               <span>
                 {loading
                   ? "Đang xác thực..."
-                  : "Xác thực & Tạo tài khoản cho bé"}
+                  : "Xác thực & Kích hoạt tài khoản"}
               </span>
             </button>
 
@@ -577,13 +694,13 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
               <button
                 type="button"
                 disabled={resendCooldown > 0 || loading}
-                onClick={() => handleRequestOtp()}
+                onClick={() => handleRequestOtp(undefined, true)}
                 className="inline-flex items-center gap-1 text-sky-600 hover:text-sky-800 disabled:text-slate-400 cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 {resendCooldown > 0
                   ? `Gửi lại sau ${resendCooldown}s`
-                  : "Gửi lại mã OTP"}
+                  : "Gửi lại xác thực"}
               </button>
             </div>
           </form>

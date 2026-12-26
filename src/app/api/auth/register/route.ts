@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
+import { normalizeContact } from "@/lib/otp-store";
 import { registerUserRepo } from "@/lib/server/auth-repository";
 import { setSessionCookie } from "@/lib/server/auth-session";
+import {
+  clearOtpVerifiedProofCookie,
+  getOtpVerifiedProofCookie,
+} from "@/lib/server/otp-token";
 import type { ContactType, KidStage, MascotId } from "@/types/kids";
 
 export const runtime = "nodejs";
@@ -56,6 +61,24 @@ export async function POST(request: Request) {
       );
     }
 
+    // Require signed server-side OTP verification proof (prevents bypassing /api/auth/verify-otp)
+    const normalized = normalizeContact(contact, contactType);
+    const proof = await getOtpVerifiedProofCookie();
+    if (
+      !proof ||
+      proof.contactType !== contactType ||
+      proof.contact !== normalized
+    ) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Vui lòng hoàn tất bước xác thực mã OTP thật qua Email hoặc SMS trước khi tạo tài khoản.",
+        },
+        { status: 403 }
+      );
+    }
+
     const stage: KidStage =
       body.stage === "preschool" ||
       body.stage === "primary_1_2" ||
@@ -66,12 +89,12 @@ export async function POST(request: Request) {
 
     const created = await registerUserRepo({
       name,
-      contact,
+      contact: normalized,
       contactType,
       password,
       stage,
       mascot,
-      verifiedAt: body.verifiedAt ?? new Date().toISOString(),
+      verifiedAt: proof.verifiedAt,
     });
 
     if (!created.ok) {
@@ -81,6 +104,7 @@ export async function POST(request: Request) {
       );
     }
 
+    await clearOtpVerifiedProofCookie();
     await setSessionCookie(created.user.id, created.user.role, {
       provider: created.provider,
       sbAccessToken: created.sbAccessToken,
