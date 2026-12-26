@@ -1,22 +1,23 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Be_Vietnam_Pro } from "next/font/google";
-import { Header } from "@/components/Header";
-import { AuthProvider } from "@/context/AuthContext";
+import { Nunito } from "next/font/google";
+import { KidsHeader } from "@/components/KidsHeader";
+import { KidsAuthProvider } from "@/context/KidsAuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import "./globals.css";
 
-const beVietnamPro = Be_Vietnam_Pro({
+const nunito = Nunito({
   subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-be-vietnam-pro",
+  weight: ["500", "600", "700", "800", "900"],
+  variable: "--font-nunito",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "LingoFlip — Tự Học Tiếng Anh Theo Ngữ Cảnh & Lặp Lại Ngắt Quãng",
+  title:
+    "Tiếng anh cho bé — Học Tiếng Anh Vui Nhộn Cùng AI Cho Mầm Non & Tiểu Học",
   description:
-    "Nền tảng tự học tiếng Anh theo ngữ cảnh thực tế: Chẩn đoán CEFR 3 phút, luyện nghe-đọc đồng bộ với Click-to-Lookup, Active Recall và ôn tập SRS.",
+    "Website học tiếng Anh thân thiện cho học sinh mầm non và tiểu học Việt Nam: bài học sinh động bằng AI, phát âm chuẩn chậm rõ, trò chơi săn sao vàng và xác thực tài khoản Email/Số điện thoại.",
 };
 
 export default function RootLayout({
@@ -25,75 +26,47 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={beVietnamPro.variable} suppressHydrationWarning>
-      <body className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 selection:bg-indigo-100 dark:selection:bg-indigo-900 selection:text-indigo-900 dark:selection:text-indigo-100 transition-colors">
+    <html lang="vi" className={nunito.variable} suppressHydrationWarning>
+      <body className="min-h-screen flex flex-col bg-[#fffbf2] dark:bg-slate-950 text-slate-800 dark:text-slate-100 selection:bg-amber-200 dark:selection:bg-sky-900 selection:text-slate-900 dark:selection:text-white transition-colors">
         <ThemeProvider>
-          <AuthProvider>
-            <Header />
+          <KidsAuthProvider>
+            <KidsHeader />
             <main className="flex-1">{children}</main>
-            <footer className="border-t border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-950/80 py-8 mt-14">
-              <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-                <div className="space-y-1 text-center sm:text-left">
-                  <p className="font-bold text-slate-700 dark:text-slate-200">
-                    LingoFlip — English Self-Study MVP
-                  </p>
-                  <p className="text-xs">
-                    Hỗ trợ Guest Mode • Đồng bộ LocalStorage • Sẵn sàng mở rộng CMS/SRS
-                  </p>
+            <footer className="border-t-2 border-amber-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 py-7 mt-14">
+              <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                <div className="flex items-center gap-2 font-extrabold text-slate-700 dark:text-slate-200">
+                  <span className="text-lg">🐣</span>
+                  <span>Tiếng anh cho bé — Học vui mỗi ngày cùng AI</span>
                 </div>
-                <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-medium">
+                <div className="flex flex-wrap items-center justify-center gap-4 font-bold">
                   <Link
-                    href="/placement-test"
-                    className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                    href="/"
+                    className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
                   >
-                    Test 3 phút
+                    Kho bài học
                   </Link>
                   <Link
-                    href="/roadmap"
-                    className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                    href="/ai-studio"
+                    className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
                   >
-                    Lộ trình
+                    Tạo bài học bằng AI
                   </Link>
                   <Link
-                    href="/lessons"
-                    className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                    href="/dashboard"
+                    className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
                   >
-                    Thư viện bài học
+                    Bảng tiến độ
                   </Link>
                   <Link
-                    href="/community"
-                    className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                    href="/auth/register"
+                    className="hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
                   >
-                    Cộng đồng
-                  </Link>
-                  <Link
-                    href="/leaderboard"
-                    className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                  >
-                    Bảng xếp hạng
-                  </Link>
-                  <Link
-                    href="/admin"
-                    className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                  >
-                    Quản trị
-                  </Link>
-                  <Link
-                    href="/pricing"
-                    className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                  >
-                    Gói học
-                  </Link>
-                  <Link
-                    href="/about"
-                    className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
-                  >
-                    Phương pháp &amp; Minh bạch
+                    Đăng ký tài khoản
                   </Link>
                 </div>
               </div>
             </footer>
-          </AuthProvider>
+          </KidsAuthProvider>
         </ThemeProvider>
       </body>
     </html>

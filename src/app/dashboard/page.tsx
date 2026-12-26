@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
-import { DashboardClient } from "@/components/DashboardClient";
-import { getAllLessons } from "@/lib/content";
+import { KidsProfileClient } from "@/components/KidsProfileClient";
 
 export const metadata: Metadata = {
-  title: "Dashboard Tiến độ học tập — LingoFlip",
+  title: "Bảng tiến độ học tập — Tiếng anh cho bé",
   description:
-    "Theo dõi streak ngày học, số phút luyện hàng tuần, tỷ lệ đúng theo kỹ năng và mở lại nhanh bài đang học dở.",
+    "Theo dõi sao vàng, ngày chăm chỉ và bộ sưu tập bài học AI của bé.",
 };
 
 export default function DashboardPage() {
-  const lessons = getAllLessons();
-  return <DashboardClient lessons={lessons} />;
+  return <KidsProfileClient />;
 }

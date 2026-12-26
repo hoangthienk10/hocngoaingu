@@ -1,11 +1,23 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { AuthForm } from "@/components/AuthForm";
+import { KidsAuthForm } from "@/components/KidsAuthForm";
 
 export const metadata: Metadata = {
-  title: "Đăng ký tài khoản — LingoFlip",
-  description: "Tạo tài khoản học viên LingoFlip miễn phí để lưu tiến độ riêng.",
+  title: "Đăng ký & Xác thực OTP — Tiếng anh cho bé",
+  description:
+    "Tạo tài khoản Tiếng anh cho bé với bước xác thực OTP 6 chữ số qua Email hoặc Số điện thoại.",
 };
 
 export default function RegisterPage() {
-  return <AuthForm mode="register" />;
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-md px-4 py-16 text-center font-bold text-slate-500">
+          Đang tải trang đăng ký...
+        </div>
+      }
+    >
+      <KidsAuthForm mode="register" />
+    </Suspense>
+  );
 }

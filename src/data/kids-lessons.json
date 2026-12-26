@@ -1,0 +1,784 @@
+{
+  "lessons": [
+    {
+      "slug": "mau-sac-cau-vong",
+      "title": "Màu sắc cầu vồng rực rỡ",
+      "englishTitle": "Rainbow Colors",
+      "stage": "preschool",
+      "topic": "Màu sắc",
+      "iconEmoji": "🌈",
+      "themeColor": "rose",
+      "durationMinutes": 5,
+      "aiTeacherIntro": "Chào bé yêu! Hôm nay chúng mình cùng khám phá 5 màu sắc thật tươi sáng trên chiếc cầu vồng nhé. Bé hãy chạm vào từng thẻ để nghe tiếng Anh nào!",
+      "vocabCards": [
+        {
+          "id": "col-1",
+          "word": "Red",
+          "ipa": "/red/",
+          "emoji": "🍎",
+          "meaningVi": "Màu đỏ",
+          "exampleEn": "The apple is red.",
+          "exampleVi": "Quả táo có màu đỏ.",
+          "cardBg": "bg-rose-50 border-rose-200"
+        },
+        {
+          "id": "col-2",
+          "word": "Blue",
+          "ipa": "/bluː/",
+          "emoji": "🐳",
+          "meaningVi": "Màu xanh dương",
+          "exampleEn": "The whale is blue.",
+          "exampleVi": "Chú cá voi có màu xanh dương.",
+          "cardBg": "bg-sky-50 border-sky-200"
+        },
+        {
+          "id": "col-3",
+          "word": "Yellow",
+          "ipa": "/ˈjel.əʊ/",
+          "emoji": "🌻",
+          "meaningVi": "Màu vàng",
+          "exampleEn": "The sun is yellow.",
+          "exampleVi": "Ông mặt trời có màu vàng.",
+          "cardBg": "bg-amber-50 border-amber-200"
+        },
+        {
+          "id": "col-4",
+          "word": "Green",
+          "ipa": "/ɡriːn/",
+          "emoji": "🐸",
+          "meaningVi": "Màu xanh lá",
+          "exampleEn": "The frog is green.",
+          "exampleVi": "Chú ếch có màu xanh lá.",
+          "cardBg": "bg-emerald-50 border-emerald-200"
+        },
+        {
+          "id": "col-5",
+          "word": "Pink",
+          "ipa": "/pɪŋk/",
+          "emoji": "🌸",
+          "meaningVi": "Màu hồng",
+          "exampleEn": "The flower is pink.",
+          "exampleVi": "Bông hoa có màu hồng.",
+          "cardBg": "bg-pink-50 border-pink-200"
+        }
+      ],
+      "storyLines": [
+        {
+          "id": "st-col-1",
+          "speaker": "Thỏ Bông",
+          "emoji": "🐰",
+          "en": "Look! A big rainbow is in the blue sky.",
+          "vi": "Nhìn kìa! Một chiếc cầu vồng lớn trên bầu trời xanh."
+        },
+        {
+          "id": "st-col-2",
+          "speaker": "Gấu Mật",
+          "emoji": "🐻",
+          "en": "I see a red apple and a yellow sun!",
+          "vi": "Tớ thấy một quả táo đỏ và ông mặt trời màu vàng!"
+        },
+        {
+          "id": "st-col-3",
+          "speaker": "Thỏ Bông",
+          "emoji": "🐰",
+          "en": "And a cute green frog jumps near the pink flower!",
+          "vi": "Và một chú ếch xanh lá dễ thương nhảy cạnh bông hoa hồng!"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-col-1",
+          "mode": "listen_pick",
+          "promptVi": "Bé hãy bấm loa nghe và chọn đúng màu nhé!",
+          "audioText": "Yellow",
+          "options": [
+            { "label": "Red", "emoji": "🍎" },
+            { "label": "Yellow", "emoji": "🌻" },
+            { "label": "Blue", "emoji": "🐳" },
+            { "label": "Green", "emoji": "🐸" }
+          ],
+          "correctLabel": "Yellow",
+          "praiseVi": "Hoan hô! Yellow là màu vàng rực rỡ như hoa hướng dương 🌻"
+        },
+        {
+          "id": "q-col-2",
+          "mode": "picture_word",
+          "promptVi": "Chú ếch xanh lá này tiếng Anh là màu gì nhỉ?",
+          "visualEmoji": "🐸",
+          "options": [
+            { "label": "Pink", "emoji": "🌸" },
+            { "label": "Green", "emoji": "🐸" },
+            { "label": "Red", "emoji": "🍎" },
+            { "label": "Blue", "emoji": "🐳" }
+          ],
+          "correctLabel": "Green",
+          "praiseVi": "Siêu giỏi! Green là màu xanh lá cây 🐸"
+        },
+        {
+          "id": "q-col-3",
+          "mode": "listen_pick",
+          "promptVi": "Nghe xem Thỏ Bông vừa đọc màu nào nhé!",
+          "audioText": "Blue",
+          "options": [
+            { "label": "Blue", "emoji": "🐳" },
+            { "label": "Pink", "emoji": "🌸" },
+            { "label": "Yellow", "emoji": "🌻" },
+            { "label": "Red", "emoji": "🍎" }
+          ],
+          "correctLabel": "Blue",
+          "praiseVi": "Tuyệt vời! Blue là màu xanh dương 🐳"
+        }
+      ]
+    },
+    {
+      "slug": "dong-vat-dang-yeu",
+      "title": "Những người bạn động vật đáng yêu",
+      "englishTitle": "Cute Animal Friends",
+      "stage": "preschool",
+      "topic": "Động vật",
+      "iconEmoji": "🐶",
+      "themeColor": "amber",
+      "durationMinutes": 5,
+      "aiTeacherIntro": "Meo meo, gâu gâu! Chúng mình cùng làm quen với 5 bạn động vật đáng yêu trong khu vườn cổ tích nào!",
+      "vocabCards": [
+        {
+          "id": "ani-1",
+          "word": "Dog",
+          "ipa": "/dɒɡ/",
+          "emoji": "🐶",
+          "meaningVi": "Chú chó",
+          "exampleEn": "The dog is happy.",
+          "exampleVi": "Chú chó rất vui vẻ.",
+          "cardBg": "bg-amber-50 border-amber-200"
+        },
+        {
+          "id": "ani-2",
+          "word": "Cat",
+          "ipa": "/kæt/",
+          "emoji": "🐱",
+          "meaningVi": "Chú mèo",
+          "exampleEn": "The cat likes milk.",
+          "exampleVi": "Chú mèo thích uống sữa.",
+          "cardBg": "bg-orange-50 border-orange-200"
+        },
+        {
+          "id": "ani-3",
+          "word": "Duck",
+          "ipa": "/dʌk/",
+          "emoji": "🦆",
+          "meaningVi": "Chú vịt",
+          "exampleEn": "The duck can swim.",
+          "exampleVi": "Chú vịt biết bơi.",
+          "cardBg": "bg-sky-50 border-sky-200"
+        },
+        {
+          "id": "ani-4",
+          "word": "Elephant",
+          "ipa": "/ˈel.ɪ.fənt/",
+          "emoji": "🐘",
+          "meaningVi": "Chú voi",
+          "exampleEn": "The elephant is big.",
+          "exampleVi": "Chú voi thật to lớn.",
+          "cardBg": "bg-indigo-50 border-indigo-200"
+        },
+        {
+          "id": "ani-5",
+          "word": "Rabbit",
+          "ipa": "/ˈræb.ɪt/",
+          "emoji": "🐰",
+          "meaningVi": "Chú thỏ",
+          "exampleEn": "The rabbit can hop.",
+          "exampleVi": "Chú thỏ biết nhảy lò cò.",
+          "cardBg": "bg-pink-50 border-pink-200"
+        }
+      ],
+      "storyLines": [
+        {
+          "id": "st-ani-1",
+          "speaker": "Mèo Mướp",
+          "emoji": "🐱",
+          "en": "Hello! I am a little cat. I play with my friend dog.",
+          "vi": "Xin chào! Tớ là chú mèo nhỏ. Tớ chơi cùng bạn chó."
+        },
+        {
+          "id": "st-ani-2",
+          "speaker": "Vịt Con",
+          "emoji": "🦆",
+          "en": "Look at the big elephant and the white rabbit!",
+          "vi": "Nhìn chú voi to và chú thỏ trắng kìa!"
+        },
+        {
+          "id": "st-ani-3",
+          "speaker": "Mèo Mướp",
+          "emoji": "🐱",
+          "en": "All animal friends love to play together.",
+          "vi": "Tất cả các bạn động vật đều thích chơi cùng nhau."
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-ani-1",
+          "mode": "listen_pick",
+          "promptVi": "Bé nghe xem đây là bạn động vật nào nhé!",
+          "audioText": "Elephant",
+          "options": [
+            { "label": "Cat", "emoji": "🐱" },
+            { "label": "Elephant", "emoji": "🐘" },
+            { "label": "Duck", "emoji": "🦆" },
+            { "label": "Dog", "emoji": "🐶" }
+          ],
+          "correctLabel": "Elephant",
+          "praiseVi": "Chính xác! Elephant là chú voi to lớn 🐘"
+        },
+        {
+          "id": "q-ani-2",
+          "mode": "picture_word",
+          "promptVi": "Bạn động vật biết bơi này tên tiếng Anh là gì?",
+          "visualEmoji": "🦆",
+          "options": [
+            { "label": "Rabbit", "emoji": "🐰" },
+            { "label": "Dog", "emoji": "🐶" },
+            { "label": "Duck", "emoji": "🦆" },
+            { "label": "Cat", "emoji": "🐱" }
+          ],
+          "correctLabel": "Duck",
+          "praiseVi": "Bé thông minh quá! Duck là chú vịt 🦆"
+        },
+        {
+          "id": "q-ani-3",
+          "mode": "listen_pick",
+          "promptVi": "Chạm vào bạn có đôi tai dài mà bé vừa nghe nhé!",
+          "audioText": "Rabbit",
+          "options": [
+            { "label": "Rabbit", "emoji": "🐰" },
+            { "label": "Dog", "emoji": "🐶" },
+            { "label": "Elephant", "emoji": "🐘" },
+            { "label": "Cat", "emoji": "🐱" }
+          ],
+          "correctLabel": "Rabbit",
+          "praiseVi": "Tuyệt vời! Rabbit là chú thỏ đáng yêu 🐰"
+        }
+      ]
+    },
+    {
+      "slug": "gia-dinh-yeu-thuong",
+      "title": "Gia đình yêu thương của em",
+      "englishTitle": "My Happy Family",
+      "stage": "primary_1_2",
+      "topic": "Gia đình",
+      "iconEmoji": "👨‍👩‍👧‍👦",
+      "themeColor": "sky",
+      "durationMinutes": 7,
+      "aiTeacherIntro": "Xin chào bạn nhỏ lớp 1–2! Hôm nay chúng mình sẽ học cách giới thiệu các thành viên trong gia đình bằng tiếng Anh thật tự tin nhé!",
+      "vocabCards": [
+        {
+          "id": "fam-1",
+          "word": "Mother",
+          "ipa": "/ˈmʌð.ər/",
+          "emoji": "👩",
+          "meaningVi": "Mẹ",
+          "exampleEn": "This is my mother. She is kind.",
+          "exampleVi": "Đây là mẹ của em. Mẹ rất hiền hậu.",
+          "cardBg": "bg-rose-50 border-rose-200"
+        },
+        {
+          "id": "fam-2",
+          "word": "Father",
+          "ipa": "/ˈfɑː.ðər/",
+          "emoji": "👨",
+          "meaningVi": "Bố / Ba",
+          "exampleEn": "My father reads books with me.",
+          "exampleVi": "Bố đọc sách cùng em.",
+          "cardBg": "bg-sky-50 border-sky-200"
+        },
+        {
+          "id": "fam-3",
+          "word": "Sister",
+          "ipa": "/ˈsɪs.tər/",
+          "emoji": "👧",
+          "meaningVi": "Chị gái / Em gái",
+          "exampleEn": "My sister likes to sing.",
+          "exampleVi": "Em gái tớ thích ca hát.",
+          "cardBg": "bg-pink-50 border-pink-200"
+        },
+        {
+          "id": "fam-4",
+          "word": "Brother",
+          "ipa": "/ˈbrʌð.ər/",
+          "emoji": "👦",
+          "meaningVi": "Anh trai / Em trai",
+          "exampleEn": "My brother plays football.",
+          "exampleVi": "Anh trai em chơi đá bóng.",
+          "cardBg": "bg-emerald-50 border-emerald-200"
+        },
+        {
+          "id": "fam-5",
+          "word": "Grandmother",
+          "ipa": "/ˈɡræn.mʌð.ər/",
+          "emoji": "👵",
+          "meaningVi": "Bà nội / Bà ngoại",
+          "exampleEn": "My grandmother tells sweet stories.",
+          "exampleVi": "Bà em kể những câu chuyện thật ngọt ngào.",
+          "cardBg": "bg-amber-50 border-amber-200"
+        }
+      ],
+      "storyLines": [
+        {
+          "id": "st-fam-1",
+          "speaker": "Bé Na",
+          "emoji": "👧",
+          "en": "Hello! This is my happy family. I love my mother and father.",
+          "vi": "Xin chào! Đây là gia đình hạnh phúc của em. Em yêu bố và mẹ."
+        },
+        {
+          "id": "st-fam-2",
+          "speaker": "Bé Na",
+          "emoji": "👧",
+          "en": "My brother plays soccer in the garden every Sunday.",
+          "vi": "Anh trai em chơi bóng đá ngoài vườn mỗi Chủ Nhật."
+        },
+        {
+          "id": "st-fam-3",
+          "speaker": "Bé Na",
+          "emoji": "👧",
+          "en": "In the evening, my grandmother reads a fun story to my sister and me.",
+          "vi": "Buổi tối, bà đọc truyện vui cho em gái và em nghe."
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-fam-1",
+          "mode": "listen_pick",
+          "promptVi": "Nghe và chọn đúng thành viên gia đình nhé!",
+          "audioText": "Grandmother",
+          "options": [
+            { "label": "Mother", "emoji": "👩" },
+            { "label": "Grandmother", "emoji": "👵" },
+            { "label": "Sister", "emoji": "👧" },
+            { "label": "Father", "emoji": "👨" }
+          ],
+          "correctLabel": "Grandmother",
+          "praiseVi": "Tuyệt vời! Grandmother là bà của em 👵"
+        },
+        {
+          "id": "q-fam-2",
+          "mode": "fill_sentence",
+          "promptVi": "Điền từ còn thiếu: 'This is my _____. He plays football.' (Anh trai)",
+          "visualEmoji": "👦",
+          "options": [
+            { "label": "Sister", "emoji": "👧" },
+            { "label": "Brother", "emoji": "👦" },
+            { "label": "Mother", "emoji": "👩" },
+            { "label": "Grandmother", "emoji": "👵" }
+          ],
+          "correctLabel": "Brother",
+          "praiseVi": "Đúng rồi! Brother là anh trai / em trai 👦"
+        },
+        {
+          "id": "q-fam-3",
+          "mode": "picture_word",
+          "promptVi": "Từ tiếng Anh nào có nghĩa là 'Bố / Ba'?",
+          "visualEmoji": "👨",
+          "options": [
+            { "label": "Father", "emoji": "👨" },
+            { "label": "Mother", "emoji": "👩" },
+            { "label": "Brother", "emoji": "👦" },
+            { "label": "Sister", "emoji": "👧" }
+          ],
+          "correctLabel": "Father",
+          "praiseVi": "Chính xác! Father là bố / ba 👨"
+        }
+      ]
+    },
+    {
+      "slug": "do-dung-hoc-tap-lop-hoc",
+      "title": "Cặp sách & Đồ dùng học tập",
+      "englishTitle": "My School Bag",
+      "stage": "primary_1_2",
+      "topic": "Trường học",
+      "iconEmoji": "🎒",
+      "themeColor": "emerald",
+      "durationMinutes": 7,
+      "aiTeacherIntro": "Cùng kiểm tra xem trong chiếc cặp đi học của em có những đồ dùng gì bằng tiếng Anh nhé!",
+      "vocabCards": [
+        {
+          "id": "sch-1",
+          "word": "Backpack",
+          "ipa": "/ˈbæk.pæk/",
+          "emoji": "🎒",
+          "meaningVi": "Ba lô / Cặp sách",
+          "exampleEn": "My backpack is blue.",
+          "exampleVi": "Chiếc ba lô của em màu xanh dương.",
+          "cardBg": "bg-sky-50 border-sky-200"
+        },
+        {
+          "id": "sch-2",
+          "word": "Pencil",
+          "ipa": "/ˈpen.səl/",
+          "emoji": "✏️",
+          "meaningVi": "Bút chì",
+          "exampleEn": "I have two yellow pencils.",
+          "exampleVi": "Em có hai chiếc bút chì màu vàng.",
+          "cardBg": "bg-amber-50 border-amber-200"
+        },
+        {
+          "id": "sch-3",
+          "word": "Notebook",
+          "ipa": "/ˈnəʊt.bʊk/",
+          "emoji": "📓",
+          "meaningVi": "Quyển vở ghi",
+          "exampleEn": "Open your notebook, please.",
+          "exampleVi": "Em hãy mở quyển vở ra nhé.",
+          "cardBg": "bg-emerald-50 border-emerald-200"
+        },
+        {
+          "id": "sch-4",
+          "word": "Ruler",
+          "ipa": "/ˈruː.lər/",
+          "emoji": "📏",
+          "meaningVi": "Thước kẻ",
+          "exampleEn": "This ruler is long.",
+          "exampleVi": "Chiếc thước kẻ này rất dài.",
+          "cardBg": "bg-violet-50 border-violet-200"
+        },
+        {
+          "id": "sch-5",
+          "word": "Eraser",
+          "ipa": "/ɪˈreɪ.zər/",
+          "emoji": "🧽",
+          "meaningVi": "Cục tẩy / Gôm",
+          "exampleEn": "May I borrow your eraser?",
+          "exampleVi": "Cho mình mượn cục tẩy của cậu nhé?",
+          "cardBg": "bg-rose-50 border-rose-200"
+        }
+      ],
+      "storyLines": [
+        {
+          "id": "st-sch-1",
+          "speaker": "Minh",
+          "emoji": "🎒",
+          "en": "Every morning, I put my notebook and pencil in my backpack.",
+          "vi": "Mỗi sáng, em xếp quyển vở và bút chì vào trong ba lô."
+        },
+        {
+          "id": "st-sch-2",
+          "speaker": "Minh",
+          "emoji": "📏",
+          "en": "In math class, I use my ruler to draw straight lines.",
+          "vi": "Trong giờ Toán, em dùng thước kẻ để vẽ đường thẳng."
+        },
+        {
+          "id": "st-sch-3",
+          "speaker": "Minh",
+          "emoji": "✏️",
+          "en": "If I make a mistake, my eraser helps me right away!",
+          "vi": "Nếu viết nhầm, cục tẩy sẽ giúp em ngay lập tức!"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-sch-1",
+          "mode": "listen_pick",
+          "promptVi": "Nghe từ tiếng Anh và chọn đúng đồ dùng học tập!",
+          "audioText": "Ruler",
+          "options": [
+            { "label": "Pencil", "emoji": "✏️" },
+            { "label": "Ruler", "emoji": "📏" },
+            { "label": "Notebook", "emoji": "📓" },
+            { "label": "Backpack", "emoji": "🎒" }
+          ],
+          "correctLabel": "Ruler",
+          "praiseVi": "Xuất sắc! Ruler là chiếc thước kẻ 📏"
+        },
+        {
+          "id": "q-sch-2",
+          "mode": "picture_word",
+          "promptVi": "Chiếc cặp đeo vai đi học tiếng Anh là gì nhỉ?",
+          "visualEmoji": "🎒",
+          "options": [
+            { "label": "Backpack", "emoji": "🎒" },
+            { "label": "Eraser", "emoji": "🧽" },
+            { "label": "Pencil", "emoji": "✏️" },
+            { "label": "Ruler", "emoji": "📏" }
+          ],
+          "correctLabel": "Backpack",
+          "praiseVi": "Giỏi lắm! Backpack là chiếc ba lô đi học 🎒"
+        },
+        {
+          "id": "q-sch-3",
+          "mode": "fill_sentence",
+          "promptVi": "Hoàn thành câu: 'Open your _____, please!' (Quyển vở)",
+          "visualEmoji": "📓",
+          "options": [
+            { "label": "Notebook", "emoji": "📓" },
+            { "label": "Ruler", "emoji": "📏" },
+            { "label": "Eraser", "emoji": "🧽" },
+            { "label": "Backpack", "emoji": "🎒" }
+          ],
+          "correctLabel": "Notebook",
+          "praiseVi": "Chuẩn luôn! Notebook là quyển vở ghi 📓"
+        }
+      ]
+    },
+    {
+      "slug": "thoi-tiet-va-bon-mua",
+      "title": "Thời tiết & Bốn mùa kỳ diệu",
+      "englishTitle": "Weather & Four Seasons",
+      "stage": "primary_3_5",
+      "topic": "Thiên nhiên",
+      "iconEmoji": "🌤️",
+      "themeColor": "violet",
+      "durationMinutes": 8,
+      "aiTeacherIntro": "Chào các bạn nhỏ lớp 3–5! Hôm nay chúng ta cùng học cách hỏi và miêu tả thời tiết bằng tiếng Anh tự nhiên như người bản xứ nhé!",
+      "vocabCards": [
+        {
+          "id": "wea-1",
+          "word": "Sunny",
+          "ipa": "/ˈsʌn.i/",
+          "emoji": "☀️",
+          "meaningVi": "Trời nắng",
+          "exampleEn": "It is sunny today. Let's go to the park!",
+          "exampleVi": "Hôm nay trời nắng. Chúng mình ra công viên chơi nhé!",
+          "cardBg": "bg-amber-50 border-amber-200"
+        },
+        {
+          "id": "wea-2",
+          "word": "Rainy",
+          "ipa": "/ˈreɪ.ni/",
+          "emoji": "🌧️",
+          "meaningVi": "Trời mưa",
+          "exampleEn": "Take your umbrella because it is rainy.",
+          "exampleVi": "Hãy mang ô theo vì trời đang mưa.",
+          "cardBg": "bg-sky-50 border-sky-200"
+        },
+        {
+          "id": "wea-3",
+          "word": "Windy",
+          "ipa": "/ˈwɪn.di/",
+          "emoji": "💨",
+          "meaningVi": "Trời nhiều gió",
+          "exampleEn": "It is windy, so we can fly a kite!",
+          "exampleVi": "Trời nhiều gió nên chúng mình có thể thả diều!",
+          "cardBg": "bg-teal-50 border-teal-200"
+        },
+        {
+          "id": "wea-4",
+          "word": "Cloudy",
+          "ipa": "/ˈklaʊ.di/",
+          "emoji": "☁️",
+          "meaningVi": "Trời nhiều mây",
+          "exampleEn": "The sky looks cloudy this afternoon.",
+          "exampleVi": "Chiều nay bầu trời trông nhiều mây.",
+          "cardBg": "bg-slate-100 border-slate-300"
+        },
+        {
+          "id": "wea-5",
+          "word": "Season",
+          "ipa": "/ˈsiː.zən/",
+          "emoji": "🍂",
+          "meaningVi": "Mùa trong năm",
+          "exampleEn": "Autumn is my favorite season.",
+          "exampleVi": "Mùa thu là mùa yêu thích của em.",
+          "cardBg": "bg-orange-50 border-orange-200"
+        }
+      ],
+      "storyLines": [
+        {
+          "id": "st-wea-1",
+          "speaker": "An",
+          "emoji": "👧",
+          "en": "What is the weather like today, Khoa?",
+          "vi": "Hôm nay thời tiết thế nào vậy Khoa?"
+        },
+        {
+          "id": "st-wea-2",
+          "speaker": "Khoa",
+          "emoji": "👦",
+          "en": "It is sunny and a little windy! Perfect weather to fly a kite.",
+          "vi": "Trời nắng và hơi có gió! Thời tiết hoàn hảo để thả diều đấy."
+        },
+        {
+          "id": "st-wea-3",
+          "speaker": "An",
+          "emoji": "👧",
+          "en": "Great! Yesterday it was rainy, so I had to stay indoors.",
+          "vi": "Tuyệt quá! Hôm qua trời mưa nên mình phải ở trong nhà."
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-wea-1",
+          "mode": "fill_sentence",
+          "promptVi": "Điền từ đúng: 'It is _____, so we can fly a kite!' (Nhiều gió)",
+          "visualEmoji": "💨",
+          "options": [
+            { "label": "Windy", "emoji": "💨" },
+            { "label": "Rainy", "emoji": "🌧️" },
+            { "label": "Cloudy", "emoji": "☁️" },
+            { "label": "Season", "emoji": "🍂" }
+          ],
+          "correctLabel": "Windy",
+          "praiseVi": "Chính xác! Windy là trời nhiều gió — rất hợp thả diều 💨"
+        },
+        {
+          "id": "q-wea-2",
+          "mode": "listen_pick",
+          "promptVi": "Nghe và chọn đúng biểu tượng thời tiết nhé!",
+          "audioText": "Rainy",
+          "options": [
+            { "label": "Sunny", "emoji": "☀️" },
+            { "label": "Rainy", "emoji": "🌧️" },
+            { "label": "Windy", "emoji": "💨" },
+            { "label": "Cloudy", "emoji": "☁️" }
+          ],
+          "correctLabel": "Rainy",
+          "praiseVi": "Rất giỏi! Rainy là trời mưa 🌧️"
+        },
+        {
+          "id": "q-wea-3",
+          "mode": "picture_word",
+          "promptVi": "Từ 'Season' có nghĩa là gì?",
+          "visualEmoji": "🍂",
+          "options": [
+            { "label": "Mùa trong năm", "emoji": "🍂" },
+            { "label": "Đám mây", "emoji": "☁️" },
+            { "label": "Cây ô", "emoji": "☂️" },
+            { "label": "Ông mặt trời", "emoji": "☀️" }
+          ],
+          "correctLabel": "Mùa trong năm",
+          "praiseVi": "Đỉnh cao! Season là mùa trong năm (Spring, Summer, Autumn, Winter) 🍂"
+        }
+      ]
+    },
+    {
+      "slug": "mot-ngay-cua-em",
+      "title": "Một ngày năng động của em",
+      "englishTitle": "My Daily Routine",
+      "stage": "primary_3_5",
+      "topic": "Thói quen",
+      "iconEmoji": "⏰",
+      "themeColor": "orange",
+      "durationMinutes": 8,
+      "aiTeacherIntro": "Em thức dậy lúc mấy giờ và làm gì mỗi ngày? Hãy cùng học 5 cụm động từ cực quen thuộc để kể về một ngày của em bằng tiếng Anh nhé!",
+      "vocabCards": [
+        {
+          "id": "day-1",
+          "word": "Wake up",
+          "ipa": "/weɪk ʌp/",
+          "emoji": "⏰",
+          "meaningVi": "Thức dậy",
+          "exampleEn": "I wake up at six thirty every morning.",
+          "exampleVi": "Em thức dậy lúc 6 giờ 30 mỗi sáng.",
+          "cardBg": "bg-amber-50 border-amber-200"
+        },
+        {
+          "id": "day-2",
+          "word": "Brush teeth",
+          "ipa": "/brʌʃ tiːθ/",
+          "emoji": "🪥",
+          "meaningVi": "Đánh răng",
+          "exampleEn": "I brush my teeth after breakfast.",
+          "exampleVi": "Em đánh răng sau bữa sáng.",
+          "cardBg": "bg-sky-50 border-sky-200"
+        },
+        {
+          "id": "day-3",
+          "word": "Go to school",
+          "ipa": "/ɡəʊ tuː skuːl/",
+          "emoji": "🏫",
+          "meaningVi": "Đi học",
+          "exampleEn": "I go to school by bicycle.",
+          "exampleVi": "Em đi học bằng xe đạp.",
+          "cardBg": "bg-emerald-50 border-emerald-200"
+        },
+        {
+          "id": "day-4",
+          "word": "Do homework",
+          "ipa": "/duː ˈhəʊm.wɜːk/",
+          "emoji": "📝",
+          "meaningVi": "Làm bài tập về nhà",
+          "exampleEn": "I do my homework in the evening.",
+          "exampleVi": "Em làm bài tập về nhà vào buổi tối.",
+          "cardBg": "bg-violet-50 border-violet-200"
+        },
+        {
+          "id": "day-5",
+          "word": "Go to bed",
+          "ipa": "/ɡəʊ tuː bed/",
+          "emoji": "🌙",
+          "meaningVi": "Đi ngủ",
+          "exampleEn": "I go to bed early at nine o'clock.",
+          "exampleVi": "Em đi ngủ sớm lúc 9 giờ tối.",
+          "cardBg": "bg-indigo-50 border-indigo-200"
+        }
+      ],
+      "storyLines": [
+        {
+          "id": "st-day-1",
+          "speaker": "Khôi",
+          "emoji": "⏰",
+          "en": "I wake up at 6:30 AM and brush my teeth quickly.",
+          "vi": "Em thức dậy lúc 6 giờ 30 sáng và đánh răng thật nhanh."
+        },
+        {
+          "id": "st-day-2",
+          "speaker": "Khôi",
+          "emoji": "🏫",
+          "en": "At 7:15, I go to school and learn fun English words with my friends.",
+          "vi": "Lúc 7 giờ 15, em đến trường và học các từ tiếng Anh vui cùng bạn bè."
+        },
+        {
+          "id": "st-day-3",
+          "speaker": "Khôi",
+          "emoji": "🌙",
+          "en": "After dinner, I do my homework and go to bed at 9 PM.",
+          "vi": "Sau bữa tối, em làm bài tập về nhà và đi ngủ lúc 9 giờ tối."
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-day-1",
+          "mode": "listen_pick",
+          "promptVi": "Nghe xem hoạt động nào trong ngày vừa được đọc nhé!",
+          "audioText": "Do homework",
+          "options": [
+            { "label": "Wake up", "emoji": "⏰" },
+            { "label": "Do homework", "emoji": "📝" },
+            { "label": "Go to bed", "emoji": "🌙" },
+            { "label": "Brush teeth", "emoji": "🪥" }
+          ],
+          "correctLabel": "Do homework",
+          "praiseVi": "Chính xác! Do homework là làm bài tập về nhà 📝"
+        },
+        {
+          "id": "q-day-2",
+          "mode": "fill_sentence",
+          "promptVi": "Hoàn thành câu: 'I _____ at six thirty every morning.' (Thức dậy)",
+          "visualEmoji": "⏰",
+          "options": [
+            { "label": "Wake up", "emoji": "⏰" },
+            { "label": "Go to bed", "emoji": "🌙" },
+            { "label": "Do homework", "emoji": "📝" },
+            { "label": "Go to school", "emoji": "🏫" }
+          ],
+          "correctLabel": "Wake up",
+          "praiseVi": "Quá chuẩn! Wake up là thức dậy mỗi sáng ⏰"
+        },
+        {
+          "id": "q-day-3",
+          "mode": "picture_word",
+          "promptVi": "Cụm từ tiếng Anh nào có nghĩa là 'Đi ngủ'?",
+          "visualEmoji": "🌙",
+          "options": [
+            { "label": "Go to bed", "emoji": "🌙" },
+            { "label": "Brush teeth", "emoji": "🪥" },
+            { "label": "Go to school", "emoji": "🏫" },
+            { "label": "Wake up", "emoji": "⏰" }
+          ],
+          "correctLabel": "Go to bed",
+          "praiseVi": "Hoàn hảo! Go to bed là đi ngủ sớm để mau lớn 🌙"
+        }
+      ]
+    }
+  ]
+}

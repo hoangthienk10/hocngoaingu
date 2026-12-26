@@ -15,11 +15,9 @@ interface ThemeContextValue {
   theme: ThemeMode;
   isThemeReady: boolean;
   toggleTheme: () => void;
-  setTheme: (next: ThemeMode) => void;
 }
 
-const THEME_STORAGE_KEY = "lingoflip_theme_v1";
-
+const THEME_STORAGE_KEY = "tacb_theme_v1";
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function applyThemeClass(mode: ThemeMode) {
@@ -33,7 +31,7 @@ function applyThemeClass(mode: ThemeMode) {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>("light");
+  const [theme, setTheme] = useState<ThemeMode>("light");
   const [isThemeReady, setIsThemeReady] = useState(false);
 
   useEffect(() => {
@@ -42,47 +40,31 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
       if (saved === "dark" || saved === "light") {
         resolved = saved;
-      } else if (
-        window.matchMedia &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches
-      ) {
-        resolved = "dark";
       }
     } catch {
-      // Fallback to light
+      // Default to light
     }
-
-    setThemeState(resolved);
+    setTheme(resolved);
     applyThemeClass(resolved);
     setIsThemeReady(true);
   }, []);
 
-  const setTheme = useCallback((next: ThemeMode) => {
-    setThemeState(next);
-    applyThemeClass(next);
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next);
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
-
   const toggleTheme = useCallback(() => {
-    setThemeState((prev) => {
+    setTheme((prev) => {
       const next: ThemeMode = prev === "dark" ? "light" : "dark";
       applyThemeClass(next);
       try {
         window.localStorage.setItem(THEME_STORAGE_KEY, next);
       } catch {
-        // Ignore storage errors
+        // Ignore storage error
       }
       return next;
     });
   }, []);
 
   const value = useMemo(
-    () => ({ theme, isThemeReady, toggleTheme, setTheme }),
-    [theme, isThemeReady, toggleTheme, setTheme]
+    () => ({ theme, isThemeReady, toggleTheme }),
+    [theme, isThemeReady, toggleTheme]
   );
 
   return (

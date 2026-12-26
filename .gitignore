@@ -40,6 +40,9 @@ yarn-error.log*
 # Vercel
 .vercel
 
+# Local runtime mock DB
+/.data/
+
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
