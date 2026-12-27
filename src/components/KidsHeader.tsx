@@ -132,7 +132,7 @@ export function KidsHeader() {
           {isAuthReady && account ? (
             <Link
               href="/ho-so"
-              className="inline-flex items-center gap-2 rounded-2xl border-2 border-sky-200 dark:border-slate-700 bg-sky-50 dark:bg-slate-900 pl-1.5 pr-3 py-1 text-xs sm:text-sm font-extrabold text-sky-900 dark:text-slate-100 hover:bg-sky-100 dark:hover:bg-slate-800 transition-colors"
+              className="hidden sm:inline-flex items-center gap-2 rounded-2xl border-2 border-sky-200 dark:border-slate-700 bg-sky-50 dark:bg-slate-900 pl-1.5 pr-3 py-1 text-xs sm:text-sm font-extrabold text-sky-900 dark:text-slate-100 hover:bg-sky-100 dark:hover:bg-slate-800 transition-colors"
             >
               <span
                 className={`flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br text-base ${mascotInfo.bg}`}
@@ -165,7 +165,7 @@ export function KidsHeader() {
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label="Mở menu"
-            className="md:hidden flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-amber-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 cursor-pointer"
+            className="md:hidden flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-amber-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 cursor-pointer"
           >
             {mobileOpen ? (
               <X className="h-5 w-5" />

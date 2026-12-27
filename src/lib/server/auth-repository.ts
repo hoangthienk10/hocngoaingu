@@ -412,7 +412,7 @@ export async function registerUserRepo(input: {
         ok: false,
         status: 202,
         error:
-          "Tài khoản đã được tạo! Vui lòng mở Email để xác nhận đường dẫn kích hoạt từ Supabase rồi đăng nhập.",
+          "Tài khoản đã được tạo! Phụ huynh vui lòng mở Email và bấm vào đường dẫn kích hoạt rồi đăng nhập.",
       };
     }
   }

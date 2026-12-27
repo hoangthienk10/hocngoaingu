@@ -108,7 +108,7 @@ export async function POST(request: Request) {
       if (error) {
         const lower = error.message.toLowerCase();
         const friendly = lower.includes("rate limit")
-          ? "Hệ thống gửi email miễn phí của Supabase tạm chạm giới hạn giờ. Vui lòng thử lại sau ít phút hoặc cấu hình Custom SMTP trong Supabase Dashboard."
+          ? "Hệ thống gửi email đang tạm bận. Phụ huynh vui lòng thử lại sau ít phút nhé!"
           : lower.includes("already registered")
           ? "Email này đã được đăng ký. Phụ huynh hãy chuyển sang Đăng nhập!"
           : error.message;

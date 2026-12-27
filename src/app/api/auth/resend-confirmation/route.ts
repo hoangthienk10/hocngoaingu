@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: false,
-          error: "Chưa cấu hình Supabase để gửi lại link xác nhận email.",
+          error: "Hệ thống gửi lại email xác nhận đang tạm bảo trì. Vui lòng thử lại sau.",
         },
         { status: 503 }
       );

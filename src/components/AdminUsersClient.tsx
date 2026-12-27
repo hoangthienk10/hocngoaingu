@@ -119,7 +119,6 @@ function escapeCsvCell(value: string | number | null | undefined): string {
 export function AdminUsersClient({
   currentAdminId,
   currentAdminName,
-  activeBackend = "local-db",
 }: AdminUsersClientProps) {
   const [activeTab, setActiveTab] = useState<"users" | "announcements">(
     "users"
@@ -608,22 +607,9 @@ export function AdminUsersClient({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 dark:bg-violet-950 border border-violet-200 dark:border-violet-800 px-3 py-0.5 text-xs font-black text-violet-700 dark:text-violet-300">
-              <Shield className="h-3.5 w-3.5" />
-              <span>Quản trị hệ thống • {currentAdminName}</span>
-            </div>
-            <span
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
-                activeBackend === "supabase"
-                  ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300"
-                  : "border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
-              }`}
-            >
-              {activeBackend === "supabase"
-                ? "DB: Supabase Postgres + RLS"
-                : "DB: Local Server (.data)"}
-            </span>
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 dark:bg-violet-950 border border-violet-200 dark:border-violet-800 px-3 py-0.5 text-xs font-black text-violet-700 dark:text-violet-300">
+            <Shield className="h-3.5 w-3.5" />
+            <span>Quản trị hệ thống • {currentAdminName}</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
             Trung tâm Quản trị Tiếng anh cho bé

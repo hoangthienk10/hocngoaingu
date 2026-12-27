@@ -474,7 +474,7 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
             <ol className="rounded-2xl border-2 border-sky-100 bg-sky-50/70 p-4 text-xs sm:text-sm font-bold text-sky-950 space-y-2 list-decimal list-inside">
               <li>Mở ứng dụng Email (Gmail / Outlook / iCloud) của bạn.</li>
               <li>
-                Tìm email từ <strong>Tiếng anh cho bé / Supabase Auth</strong>{" "}
+                Tìm email từ <strong>Tiếng anh cho bé</strong>{" "}
                 *(kiểm tra thêm mục Spam / Quảng cáo nếu chưa thấy)*.
               </li>
               <li>

@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Award,
   CheckCircle2,
-  Cloud,
   Edit3,
   Flame,
   History,
@@ -68,7 +67,6 @@ export function KidsProfileClient() {
   const {
     progress,
     recentEvents,
-    syncSource,
     isReady,
     recordReviewSession,
     recordPlacementResult,
@@ -79,7 +77,6 @@ export function KidsProfileClient() {
   const [editStage, setEditStage] = useState<KidStage>("primary_1_2");
   const [editMascot, setEditMascot] = useState<MascotId>("bunny");
 
-  // Quick placement & review state (emits placement_completed & review_session_completed to DB)
   const [showPlacement, setShowPlacement] = useState(false);
   const [placementAnswers, setPlacementAnswers] = useState<
     Record<string, string>
@@ -87,42 +84,7 @@ export function KidsProfileClient() {
   const [activityNotice, setActivityNotice] = useState<string | null>(null);
 
   if (!isAuthReady) {
-    const handleSubmitQuickPlacement = (e: React.FormEvent) => {
-    e.preventDefault();
-    const correct = QUICK_PLACEMENT_QUESTIONS.filter(
-      (q) => placementAnswers[q.id] === q.answer
-    ).length;
-    const score = Math.round(
-      (correct / QUICK_PLACEMENT_QUESTIONS.length) * 100
-    );
-    const estimatedLevel: Exclude<EstimatedCefrLevel, null> =
-      correct === 3 ? "A2" : correct === 2 ? "A1" : "Pre-A1";
-
-    recordPlacementResult({
-      estimatedLevel,
-      score,
-      totalQuestions: QUICK_PLACEMENT_QUESTIONS.length,
-    });
-    setShowPlacement(false);
-    setPlacementAnswers({});
-    setActivityNotice(
-      `Đã lưu kết quả placement_completed (${estimatedLevel} • ${score}%) vào tài khoản!`
-    );
-  };
-
-  const handleQuickReview = () => {
-    const reviewedCount = Math.max(3, progress.completedSlugs.length * 4);
-    recordReviewSession({
-      score: 100,
-      reviewedCount,
-      lessonSlug: progress.completedSlugs[0] ?? null,
-    });
-    setActivityNotice(
-      `Đã ghi nhận review_session_completed (ôn ${reviewedCount} thẻ từ vựng)!`
-    );
-  };
-
-  return (
+    return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center font-bold text-slate-500">
         Đang mở Góc của bé...
       </div>
@@ -130,42 +92,7 @@ export function KidsProfileClient() {
   }
 
   if (!account) {
-    const handleSubmitQuickPlacement = (e: React.FormEvent) => {
-    e.preventDefault();
-    const correct = QUICK_PLACEMENT_QUESTIONS.filter(
-      (q) => placementAnswers[q.id] === q.answer
-    ).length;
-    const score = Math.round(
-      (correct / QUICK_PLACEMENT_QUESTIONS.length) * 100
-    );
-    const estimatedLevel: Exclude<EstimatedCefrLevel, null> =
-      correct === 3 ? "A2" : correct === 2 ? "A1" : "Pre-A1";
-
-    recordPlacementResult({
-      estimatedLevel,
-      score,
-      totalQuestions: QUICK_PLACEMENT_QUESTIONS.length,
-    });
-    setShowPlacement(false);
-    setPlacementAnswers({});
-    setActivityNotice(
-      `Đã lưu kết quả placement_completed (${estimatedLevel} • ${score}%) vào tài khoản!`
-    );
-  };
-
-  const handleQuickReview = () => {
-    const reviewedCount = Math.max(3, progress.completedSlugs.length * 4);
-    recordReviewSession({
-      score: 100,
-      reviewedCount,
-      lessonSlug: progress.completedSlugs[0] ?? null,
-    });
-    setActivityNotice(
-      `Đã ghi nhận review_session_completed (ôn ${reviewedCount} thẻ từ vựng)!`
-    );
-  };
-
-  return (
+    return (
       <div className="mx-auto max-w-xl px-4 py-12">
         <div className="rounded-[2rem] border-2 border-amber-200 bg-white p-8 text-center shadow-sm space-y-5">
           <div className="text-5xl">🐰</div>
@@ -236,7 +163,7 @@ export function KidsProfileClient() {
     setShowPlacement(false);
     setPlacementAnswers({});
     setActivityNotice(
-      `Đã lưu kết quả placement_completed (${estimatedLevel} • ${score}%) vào tài khoản!`
+      `Tuyệt vời! Đã cập nhật trình độ của bé là ${estimatedLevel} (${score}%) 🎉`
     );
   };
 
@@ -248,7 +175,7 @@ export function KidsProfileClient() {
       lessonSlug: progress.completedSlugs[0] ?? null,
     });
     setActivityNotice(
-      `Đã ghi nhận review_session_completed (ôn ${reviewedCount} thẻ từ vựng)!`
+      `Hoan hô! Bé vừa ôn tập xong ${reviewedCount} thẻ từ vựng ⭐`
     );
   };
 
@@ -436,19 +363,6 @@ export function KidsProfileClient() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs font-bold text-emerald-800">
-          <span className="inline-flex items-center gap-1.5">
-            <Cloud className="h-4 w-4 text-emerald-600" />
-            {syncSource === "supabase"
-              ? "Đã đồng bộ dữ liệu học tập lên Supabase theo user_id (bảo vệ bằng RLS)"
-              : "Đã đồng bộ dữ liệu học tập lên Server DB theo user_id (sẵn sàng chuyển sang Supabase)"}
-          </span>
-          <span className="font-mono text-[11px] text-emerald-700">
-            {progress.completedSlugs.length} bài hoàn thành •{" "}
-            {progress.aiLessons.length} bài AI
-          </span>
-        </div>
-
         {activityNotice && (
           <div className="rounded-2xl border-2 border-sky-200 bg-sky-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-sky-800">
             {activityNotice}
@@ -495,7 +409,7 @@ export function KidsProfileClient() {
           >
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-black text-slate-900">
-                Kiểm tra nhanh trình độ (3 câu — lưu sự kiện placement_completed)
+                Kiểm tra nhanh trình độ của bé (3 câu)
               </h2>
               <button
                 type="button"
