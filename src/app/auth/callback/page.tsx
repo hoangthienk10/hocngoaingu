@@ -87,11 +87,13 @@ export default function AuthCallbackPage() {
         await refreshSession();
         if (!cancelled) {
           setStatus("success");
-          setMessage("Xác nhận Email thành công! Đang chuyển vào Góc của bé...");
+          setMessage(
+            "Xác nhận Email thành công! Đang chuyển tới trang chúc mừng..."
+          );
           setTimeout(() => {
-            router.replace("/ho-so?verified=1");
+            router.replace("/auth/welcome");
             router.refresh();
-          }, 900);
+          }, 500);
         }
       } catch {
         if (!cancelled) {

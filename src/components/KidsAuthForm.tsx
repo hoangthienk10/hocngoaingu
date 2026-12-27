@@ -169,7 +169,7 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
 
       if (!data.requiresEmailConfirmation) {
         await refreshSession();
-        router.push("/ho-so?verified=1");
+        router.push("/auth/welcome");
         router.refresh();
         return;
       }
@@ -478,8 +478,9 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
                 *(kiểm tra thêm mục Spam / Quảng cáo nếu chưa thấy)*.
               </li>
               <li>
-                Nhấn vào nút <strong>Confirm your mail</strong> trong email —
-                tài khoản sẽ được kích hoạt và tự động đăng nhập ngay!
+                Nhấn vào nút màu xanh <strong>Xác nhận đăng ký tài khoản</strong>{" "}
+                trong email — bạn sẽ được chuyển tới trang chúc mừng và tự động
+                vào Trang chủ ngay!
               </li>
             </ol>
 
