@@ -12,6 +12,8 @@ export interface KidAccount {
   parentContact: string;
   contactType: ContactType;
   role: "user" | "admin";
+  plan?: "free" | "pro" | "vip";
+  status?: "active" | "suspended";
   estimatedLevel?: "Pre-A1" | "A1" | "A2" | "B1" | "B2" | "C1" | null;
   completedLessonsCount?: number;
   verified: boolean;

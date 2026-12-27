@@ -273,6 +273,19 @@ export function KidsProfileClient() {
                 >
                   {stageMeta.emoji} {stageMeta.label}
                 </span>
+                {account.plan === "vip" ? (
+                  <span className="rounded-full border border-amber-300 bg-amber-100 px-3 py-0.5 text-xs font-black text-amber-800">
+                    👑 Gói VIP
+                  </span>
+                ) : account.plan === "pro" ? (
+                  <span className="rounded-full border border-violet-300 bg-violet-100 px-3 py-0.5 text-xs font-black text-violet-800">
+                    ⭐ Gói Pro
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600">
+                    Gói Free
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">

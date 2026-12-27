@@ -1,6 +1,8 @@
 import type { ContactType, KidStage, MascotId } from "@/types/kids";
 
 export type UserRole = "user" | "admin";
+export type UserPlan = "free" | "pro" | "vip";
+export type UserStatus = "active" | "suspended";
 
 export type EstimatedCefrLevel =
   | "Pre-A1"
@@ -21,6 +23,8 @@ export interface UserProfileRecord {
   verifiedAt: string | null;
   name: string;
   role: UserRole;
+  plan: UserPlan;
+  status: UserStatus;
   estimatedLevel: EstimatedCefrLevel;
   createdAt: string;
   lastActiveAt: string;
@@ -42,6 +46,8 @@ export interface AdminUsersStats {
   activeUsers: number;
   withPlacementCount: number;
   completedAtLeastOneCount: number;
+  upgradedUsersCount: number;
+  suspendedUsersCount: number;
 }
 
 export interface AdminUsersApiResponse {

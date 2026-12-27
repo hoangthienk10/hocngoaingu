@@ -65,6 +65,8 @@ function mapServerUserToKidAccount(user: PublicUserProfile): PublicKidAccount {
       user.contactType === "phone" && user.phone ? user.phone : user.email,
     contactType: user.contactType,
     role: user.role,
+    plan: user.plan,
+    status: user.status,
     estimatedLevel: user.estimatedLevel,
     completedLessonsCount: user.completedLessonsCount,
     verified: user.verified,

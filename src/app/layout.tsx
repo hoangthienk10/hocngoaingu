@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Nunito } from "next/font/google";
+import { FloatingAnnouncementBanner } from "@/components/FloatingAnnouncementBanner";
 import { KidsHeader } from "@/components/KidsHeader";
 import { KidsAuthProvider } from "@/context/KidsAuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
@@ -32,6 +33,7 @@ export default function RootLayout({
           <KidsAuthProvider>
             <KidsHeader />
             <main className="flex-1">{children}</main>
+            <FloatingAnnouncementBanner />
             <footer className="border-t-2 border-amber-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 py-7 mt-14">
               <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                 <div className="flex items-center gap-2 font-extrabold text-slate-700 dark:text-slate-200">

@@ -15,6 +15,10 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const q = (searchParams.get("q") ?? "").trim();
     const roleFilter = (searchParams.get("role") ?? "all").trim().toLowerCase();
+    const planFilter = (searchParams.get("plan") ?? "all").trim().toLowerCase();
+    const statusFilter = (searchParams.get("status") ?? "all")
+      .trim()
+      .toLowerCase();
     const levelFilter = (searchParams.get("level") ?? "all").trim();
     const page = Math.max(
       1,
@@ -29,6 +33,8 @@ export async function GET(request: Request) {
       {
         q,
         roleFilter,
+        planFilter,
+        statusFilter,
         levelFilter,
         page,
         pageSize,

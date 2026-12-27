@@ -19,7 +19,7 @@ export async function getServerSessionContext(): Promise<{
   const user = await findUserByIdRepo(session.userId, {
     sbAccessToken: session.sbAccessToken,
   });
-  if (!user) return null;
+  if (!user || user.status === "suspended") return null;
   return { user, session };
 }
 

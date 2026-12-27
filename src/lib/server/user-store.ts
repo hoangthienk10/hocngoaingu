@@ -4,8 +4,10 @@ import path from "node:path";
 import type {
   EstimatedCefrLevel,
   PublicUserProfile,
+  UserPlan,
   UserProfileRecord,
   UserRole,
+  UserStatus,
 } from "@/types/admin";
 import type { ContactType, KidStage, MascotId } from "@/types/kids";
 
@@ -106,6 +108,8 @@ function buildInitialDemoLearners(): UserProfileRecord[] {
       verifiedAt: daysAgoIso(spec.createdDaysAgo),
       name: spec.name,
       role: "user",
+      plan: "free",
+      status: "active",
       estimatedLevel: spec.estimatedLevel,
       createdAt: daysAgoIso(spec.createdDaysAgo),
       lastActiveAt: daysAgoIso(spec.activeDaysAgo),
@@ -212,6 +216,8 @@ function ensureDbInitialized(): UserProfileRecord[] {
       const normalized = (parsed as Partial<UserProfileRecord>[]).map((u) => ({
         ...u,
         username: u.username ?? null,
+        plan: u.plan ?? "free",
+        status: u.status ?? "active",
       })) as UserProfileRecord[];
 
       // If seed:admin was executed before first app boot, also populate demo learners once
@@ -333,6 +339,8 @@ export function createUserServer(input: {
     verifiedAt: input.verifiedAt ?? nowIso,
     name: input.name.trim(),
     role: "user",
+    plan: "free",
+    status: "active",
     estimatedLevel:
       input.stage === "preschool"
         ? "Pre-A1"
@@ -467,4 +475,97 @@ export function updateUserProfileServer(
   nextUsers[idx] = updated;
   persistUsersServer(nextUsers);
   return updated;
+}
+
+export function adminUpdateUserServer(
+  targetUserId: string,
+  patch: {
+    role?: UserRole;
+    plan?: UserPlan;
+    status?: UserStatus;
+    name?: string;
+    estimatedLevel?: EstimatedCefrLevel;
+  },
+  actingAdminId: string
+):
+  | { ok: true; user: UserProfileRecord }
+  | { ok: false; status: number; error: string } {
+  const users = listAllUsersServer();
+  const idx = users.findIndex((u) => u.id === targetUserId);
+  if (idx === -1) {
+    return { ok: false, status: 404, error: "Không tìm thấy người dùng." };
+  }
+
+  const target = users[idx];
+  const activeAdmins = users.filter(
+    (u) => u.role === "admin" && (u.status ?? "active") === "active"
+  ).length;
+
+  const nextRole = patch.role ?? target.role;
+  const nextStatus = patch.status ?? target.status ?? "active";
+
+  if (
+    target.role === "admin" &&
+    (nextRole === "user" || nextStatus === "suspended") &&
+    activeAdmins <= 1
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      error:
+        target.id === actingAdminId
+          ? "Không thể tự hạ quyền hoặc khóa tài khoản admin hoạt động cuối cùng."
+          : "Không thể hạ quyền hoặc khóa tài khoản admin hoạt động cuối cùng.",
+    };
+  }
+
+  const updated: UserProfileRecord = {
+    ...target,
+    role: nextRole,
+    plan: patch.plan ?? target.plan ?? "free",
+    status: nextStatus,
+    name: patch.name !== undefined ? patch.name.trim() : target.name,
+    estimatedLevel:
+      patch.estimatedLevel !== undefined
+        ? patch.estimatedLevel
+        : target.estimatedLevel,
+  };
+
+  const nextUsers = [...users];
+  nextUsers[idx] = updated;
+  persistUsersServer(nextUsers);
+  return { ok: true, user: updated };
+}
+
+export function adminDeleteUserServer(
+  targetUserId: string,
+  actingAdminId: string
+): { ok: true } | { ok: false; status: number; error: string } {
+  if (targetUserId === actingAdminId) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Không thể tự xóa tài khoản quản trị đang đăng nhập.",
+    };
+  }
+
+  const users = listAllUsersServer();
+  const target = users.find((u) => u.id === targetUserId);
+  if (!target) {
+    return { ok: false, status: 404, error: "Không tìm thấy tài khoản cần xóa." };
+  }
+
+  if (target.role === "admin") {
+    const adminCount = users.filter((u) => u.role === "admin").length;
+    if (adminCount <= 1) {
+      return {
+        ok: false,
+        status: 400,
+        error: "Không thể xóa tài khoản admin cuối cùng của hệ thống.",
+      };
+    }
+  }
+
+  persistUsersServer(users.filter((u) => u.id !== targetUserId));
+  return { ok: true };
 }

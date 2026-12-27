@@ -6,6 +6,8 @@ import {
   isSupabaseConfigured,
 } from "@/lib/server/supabase";
 import {
+  adminDeleteUserServer,
+  adminUpdateUserServer,
   changeUserPasswordServer,
   createUserServer,
   findUserByIdServer,
@@ -20,7 +22,9 @@ import type {
   AdminUsersApiResponse,
   EstimatedCefrLevel,
   PublicUserProfile,
+  UserPlan,
   UserRole,
+  UserStatus,
 } from "@/types/admin";
 import type { ContactType, KidStage, MascotId } from "@/types/kids";
 
@@ -36,6 +40,8 @@ interface SupabaseProfileRow {
   verified_at: string | null;
   name: string;
   role: UserRole;
+  plan?: UserPlan | null;
+  status?: UserStatus | null;
   estimated_level: EstimatedCefrLevel;
   completed_lessons_count: number | null;
   stage: KidStage | null;
@@ -55,6 +61,9 @@ function mapSupabaseProfile(row: SupabaseProfileRow): PublicUserProfile {
     verifiedAt: row.verified_at ?? row.created_at,
     name: row.name,
     role: row.role === "admin" ? "admin" : "user",
+    plan:
+      row.plan === "pro" || row.plan === "vip" ? row.plan : "free",
+    status: row.status === "suspended" ? "suspended" : "active",
     estimatedLevel: row.estimated_level ?? null,
     createdAt: row.created_at,
     lastActiveAt: row.last_active_at ?? row.created_at,
@@ -145,6 +154,14 @@ export async function authenticateUserRepo(
         error: "Mật khẩu chưa chính xác. Vui lòng thử lại.",
       };
     }
+    if ((user.status ?? "active") === "suspended") {
+      return {
+        ok: false,
+        status: 403,
+        error:
+          "Tài khoản của bạn hiện đang bị tạm khóa. Vui lòng liên hệ quản trị viên.",
+      };
+    }
     const touched =
       updateUserProfileServer(user.id, { touchActive: true }) ?? user;
     return { ok: true, user: toPublicProfile(touched), provider: "local" };
@@ -218,9 +235,18 @@ export async function authenticateUserRepo(
     .maybeSingle();
 
   if (profileRow) {
+    const mapped = mapSupabaseProfile(profileRow as SupabaseProfileRow);
+    if (mapped.status === "suspended") {
+      return {
+        ok: false,
+        status: 403,
+        error:
+          "Tài khoản của bạn hiện đang bị tạm khóa. Vui lòng liên hệ quản trị viên.",
+      };
+    }
     return {
       ok: true,
-      user: mapSupabaseProfile(profileRow as SupabaseProfileRow),
+      user: mapped,
       provider: "supabase",
       sbAccessToken: accessToken,
       sbRefreshToken: refreshToken,
@@ -418,9 +444,18 @@ export async function registerUserRepo(input: {
     .maybeSingle();
 
   if (profileRow) {
+    const mapped = mapSupabaseProfile(profileRow as SupabaseProfileRow);
+    if (mapped.status === "suspended") {
+      return {
+        ok: false,
+        status: 403,
+        error:
+          "Tài khoản của bạn hiện đang bị tạm khóa. Vui lòng liên hệ quản trị viên.",
+      };
+    }
     return {
       ok: true,
-      user: mapSupabaseProfile(profileRow as SupabaseProfileRow),
+      user: mapped,
       provider: "supabase",
       sbAccessToken: accessToken,
       sbRefreshToken: refreshToken,
@@ -504,6 +539,8 @@ export async function listAdminUsersRepo(
   params: {
     q: string;
     roleFilter: string;
+    planFilter?: string;
+    statusFilter?: string;
     levelFilter: string;
     page: number;
     pageSize: number;
@@ -544,12 +581,25 @@ export async function listAdminUsersRepo(
     completedAtLeastOneCount: allUsers.filter(
       (u) => u.completedLessonsCount >= 1
     ).length,
+    upgradedUsersCount: allUsers.filter(
+      (u) => u.plan === "pro" || u.plan === "vip"
+    ).length,
+    suspendedUsersCount: allUsers.filter((u) => u.status === "suspended").length,
   };
 
   const q = params.q.trim().toLowerCase();
+  const planFilter = (params.planFilter ?? "all").toLowerCase();
+  const statusFilter = (params.statusFilter ?? "all").toLowerCase();
+
   const filtered = allUsers
     .filter((u) => {
       if (params.roleFilter !== "all" && u.role !== params.roleFilter) {
+        return false;
+      }
+      if (planFilter !== "all" && u.plan !== planFilter) {
+        return false;
+      }
+      if (statusFilter !== "all" && u.status !== statusFilter) {
         return false;
       }
       if (params.levelFilter !== "all") {
@@ -715,4 +765,150 @@ export async function updateUserProfileRepo(
 
   if (error || !data) return null;
   return mapSupabaseProfile(data as SupabaseProfileRow);
+}
+
+export async function adminUpdateUserRepo(
+  targetUserId: string,
+  patch: {
+    role?: UserRole;
+    plan?: UserPlan;
+    status?: UserStatus;
+    name?: string;
+    estimatedLevel?: EstimatedCefrLevel;
+  },
+  actingAdminId: string,
+  options?: { sbAccessToken?: string }
+): Promise<
+  | { ok: true; user: PublicUserProfile }
+  | { ok: false; status: number; error: string }
+> {
+  if (!isSupabaseConfigured()) {
+    const res = adminUpdateUserServer(targetUserId, patch, actingAdminId);
+    if (!res.ok) return res;
+    return { ok: true, user: toPublicProfile(res.user) };
+  }
+
+  const client = getSupabaseClientForRequest(options?.sbAccessToken);
+  if (!client) {
+    return {
+      ok: false,
+      status: 401,
+      error: "Thiếu phiên quản trị Supabase hợp lệ.",
+    };
+  }
+
+  const { data: target, error: findErr } = await client
+    .from("profiles")
+    .select("*")
+    .eq("id", targetUserId)
+    .maybeSingle();
+
+  if (findErr || !target) {
+    return { ok: false, status: 404, error: "Không tìm thấy người dùng." };
+  }
+
+  const targetRow = target as SupabaseProfileRow;
+  const nextRole = patch.role ?? targetRow.role;
+  const nextStatus = patch.status ?? targetRow.status ?? "active";
+
+  if (
+    targetRow.role === "admin" &&
+    (nextRole === "user" || nextStatus === "suspended")
+  ) {
+    const { count } = await client
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("role", "admin")
+      .eq("status", "active");
+
+    if ((count ?? 0) <= 1) {
+      return {
+        ok: false,
+        status: 400,
+        error:
+          "Không thể hạ quyền hoặc tạm khóa tài khoản admin hoạt động cuối cùng.",
+      };
+    }
+  }
+
+  const updateBody: Record<string, unknown> = {};
+  if (patch.role !== undefined) updateBody.role = patch.role;
+  if (patch.plan !== undefined) updateBody.plan = patch.plan;
+  if (patch.status !== undefined) updateBody.status = patch.status;
+  if (patch.name !== undefined) updateBody.name = patch.name.trim();
+  if (patch.estimatedLevel !== undefined) {
+    updateBody.estimated_level = patch.estimatedLevel;
+  }
+
+  const { data: updated, error: updErr } = await client
+    .from("profiles")
+    .update(updateBody)
+    .eq("id", targetUserId)
+    .select("*")
+    .single();
+
+  if (updErr || !updated) {
+    const msg = updErr?.message || "Không thể cập nhật tài khoản người dùng.";
+    return {
+      ok: false,
+      status: msg.toLowerCase().includes("last") ? 400 : 500,
+      error: msg,
+    };
+  }
+
+  return {
+    ok: true,
+    user: mapSupabaseProfile(updated as SupabaseProfileRow),
+  };
+}
+
+export async function adminDeleteUserRepo(
+  targetUserId: string,
+  actingAdminId: string,
+  options?: { sbAccessToken?: string }
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  if (targetUserId === actingAdminId) {
+    return {
+      ok: false,
+      status: 400,
+      error: "Không thể tự xóa tài khoản quản trị đang đăng nhập.",
+    };
+  }
+
+  if (!isSupabaseConfigured()) {
+    return adminDeleteUserServer(targetUserId, actingAdminId);
+  }
+
+  const client = getSupabaseClientForRequest(options?.sbAccessToken);
+  if (!client) {
+    return {
+      ok: false,
+      status: 401,
+      error: "Thiếu phiên quản trị Supabase hợp lệ.",
+    };
+  }
+
+  const { data, error } = await client.rpc("admin_delete_user", {
+    target_user_id: targetUserId,
+  });
+
+  if (error) {
+    const msg = error.message || "Không thể xóa tài khoản trên Supabase.";
+    const isRuleErr =
+      msg.toLowerCase().includes("cannot delete") ||
+      msg.toLowerCase().includes("last admin");
+    return {
+      ok: false,
+      status: isRuleErr ? 400 : 500,
+      error: isRuleErr
+        ? "Không thể tự xóa chính mình hoặc xóa tài khoản admin cuối cùng."
+        : msg,
+    };
+  }
+
+  if (data === false) {
+    return { ok: false, status: 404, error: "Không tìm thấy tài khoản cần xóa." };
+  }
+
+  return { ok: true };
 }
