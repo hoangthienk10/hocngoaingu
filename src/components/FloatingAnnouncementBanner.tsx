@@ -5,11 +5,10 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
-  ChevronLeft,
-  ChevronRight,
   Crown,
   Megaphone,
   PartyPopper,
+  Sparkles,
   X,
 } from "lucide-react";
 import { useKidsAuth } from "@/context/KidsAuthContext";
@@ -21,50 +20,42 @@ import type {
 const DISMISSED_KEY = "tacb_dismissed_announcements_v1";
 export const ANNOUNCEMENTS_REFRESH_EVENT = "tacb-announcements-updated";
 
-const VARIANT_STYLES: Record<
+const VARIANT_RIBBON_STYLES: Record<
   AnnouncementVariant,
   {
-    wrapper: string;
+    bar: string;
     badge: string;
     badgeLabel: string;
-    button: string;
+    cta: string;
     Icon: typeof Megaphone;
   }
 > = {
   info: {
-    wrapper:
-      "border-sky-300 dark:border-sky-700 bg-white/95 dark:bg-slate-900/95 shadow-sky-200/50 dark:shadow-black/50",
-    badge:
-      "bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800",
-    badgeLabel: "Thông báo mới",
-    button: "bg-sky-500 border-sky-700 hover:bg-sky-600 text-white",
+    bar: "bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 text-white border-sky-700/40",
+    badge: "bg-white/20 text-white border-white/30",
+    badgeLabel: "Thông báo",
+    cta: "bg-white text-sky-700 hover:bg-sky-50",
     Icon: Megaphone,
   },
   celebration: {
-    wrapper:
-      "border-emerald-300 dark:border-emerald-700 bg-white/95 dark:bg-slate-900/95 shadow-emerald-200/50 dark:shadow-black/50",
-    badge:
-      "bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+    bar: "bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white border-emerald-700/40",
+    badge: "bg-white/20 text-white border-white/30",
     badgeLabel: "Tin vui",
-    button: "bg-emerald-500 border-emerald-700 hover:bg-emerald-600 text-white",
+    cta: "bg-white text-emerald-700 hover:bg-emerald-50",
     Icon: PartyPopper,
   },
   promo: {
-    wrapper:
-      "border-amber-300 dark:border-amber-700 bg-gradient-to-br from-white via-amber-50/60 to-violet-50/50 dark:from-slate-900 dark:via-slate-900 dark:to-violet-950/60 shadow-amber-200/50 dark:shadow-black/50",
-    badge:
-      "bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800",
-    badgeLabel: "Ưu đãi Pro / VIP",
-    button: "bg-violet-600 border-violet-800 hover:bg-violet-700 text-white",
+    bar: "bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white border-orange-600/40",
+    badge: "bg-white/20 text-white border-white/30",
+    badgeLabel: "Ưu đãi",
+    cta: "bg-white text-orange-700 hover:bg-amber-50",
     Icon: Crown,
   },
   warning: {
-    wrapper:
-      "border-rose-300 dark:border-rose-700 bg-white/95 dark:bg-slate-900/95 shadow-rose-200/50 dark:shadow-black/50",
-    badge:
-      "bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800",
-    badgeLabel: "Lưu ý quan trọng",
-    button: "bg-rose-500 border-rose-700 hover:bg-rose-600 text-white",
+    bar: "bg-gradient-to-r from-rose-600 via-red-600 to-orange-600 text-white border-rose-700/40",
+    badge: "bg-white/20 text-white border-white/30",
+    badgeLabel: "Lưu ý",
+    cta: "bg-white text-rose-700 hover:bg-rose-50",
     Icon: AlertTriangle,
   },
 };
@@ -81,9 +72,9 @@ function readDismissedIds(): string[] {
   }
 }
 
-function saveDismissedId(id: string): string[] {
+function saveDismissedIds(ids: string[]): string[] {
   const prev = readDismissedIds();
-  const next = Array.from(new Set([...prev, id])).slice(-50);
+  const next = Array.from(new Set([...prev, ...ids])).slice(-50);
   try {
     window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(next));
   } catch {
@@ -92,11 +83,14 @@ function saveDismissedId(id: string): string[] {
   return next;
 }
 
+function normalizeInlineText(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
 export function FloatingAnnouncementBanner() {
   const { account, isAuthReady } = useKidsAuth();
   const [items, setItems] = useState<AnnouncementRecord[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>([]);
-  const [index, setIndex] = useState(0);
 
   const loadAnnouncements = useCallback(async () => {
     try {
@@ -139,116 +133,140 @@ export function FloatingAnnouncementBanner() {
     [dismissedIds, items]
   );
 
-  useEffect(() => {
-    if (index >= visibleItems.length && visibleItems.length > 0) {
-      setIndex(0);
+  // Repeat short announcements inside each half-track so wide screens never show blank gaps,
+  // while keeping scrolling speed smooth & consistent (~70 px/sec).
+  const { repeatCount, durationSeconds } = useMemo(() => {
+    if (visibleItems.length === 0) {
+      return { repeatCount: 1, durationSeconds: 24 };
     }
-  }, [index, visibleItems.length]);
+    const singlePassUnits = visibleItems.reduce(
+      (sum, item) =>
+        sum +
+        item.title.length +
+        item.message.length +
+        (item.ctaLabel?.length ?? 0) +
+        24,
+      0
+    );
+    const repeats = Math.max(1, Math.min(6, Math.ceil(260 / Math.max(singlePassUnits, 20))));
+    const halfTrackUnits = singlePassUnits * repeats;
+    const duration = Math.max(22, Math.min(90, Math.round((halfTrackUnits * 8) / 68)));
+    return { repeatCount: repeats, durationSeconds: duration };
+  }, [visibleItems]);
 
   if (visibleItems.length === 0) return null;
 
-  const current = visibleItems[index] ?? visibleItems[0];
-  const style = VARIANT_STYLES[current.variant] ?? VARIANT_STYLES.info;
-  const Icon = style.Icon;
+  const primary = visibleItems[0];
+  const primaryStyle =
+    VARIANT_RIBBON_STYLES[primary.variant] ?? VARIANT_RIBBON_STYLES.info;
+  const PrimaryIcon = primaryStyle.Icon;
 
-  const handleDismiss = () => {
-    const next = saveDismissedId(current.id);
+  const handleDismissAll = () => {
+    const next = saveDismissedIds(visibleItems.map((i) => i.id));
     setDismissedIds(next);
   };
+
+  const renderTrackItems = (copyKey: string, isDuplicate: boolean) => (
+    <div
+      key={copyKey}
+      aria-hidden={isDuplicate}
+      className="flex shrink-0 items-center gap-10 sm:gap-14 pr-10 sm:pr-14"
+    >
+      {Array.from({ length: repeatCount }).map((_, repIdx) =>
+        visibleItems.map((item) => {
+          const itemStyle =
+            VARIANT_RIBBON_STYLES[item.variant] ?? VARIANT_RIBBON_STYLES.info;
+          const inlineMessage = normalizeInlineText(item.message);
+          const isFocusable = !isDuplicate && repIdx === 0;
+
+          return (
+            <div
+              key={`${copyKey}-${repIdx}-${item.id}`}
+              className="inline-flex items-center gap-2.5 whitespace-nowrap text-xs sm:text-sm"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-200" />
+              <span className="font-black tracking-tight text-white">
+                {item.title}
+              </span>
+              {inlineMessage && (
+                <>
+                  <span className="text-white/60 font-black">•</span>
+                  <span className="font-semibold text-white/95">
+                    {inlineMessage}
+                  </span>
+                </>
+              )}
+
+              {item.ctaLabel && item.ctaUrl && (
+                item.ctaUrl.startsWith("/") ? (
+                  <Link
+                    href={item.ctaUrl}
+                    tabIndex={isFocusable ? 0 : -1}
+                    className={`ml-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black shadow-xs transition-transform hover:scale-105 ${itemStyle.cta}`}
+                  >
+                    <span>{item.ctaLabel}</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                ) : (
+                  <a
+                    href={item.ctaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    tabIndex={isFocusable ? 0 : -1}
+                    className={`ml-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black shadow-xs transition-transform hover:scale-105 ${itemStyle.cta}`}
+                  >
+                    <span>{item.ctaLabel}</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </a>
+                )
+              )}
+            </div>
+          );
+        })
+      )}
+    </div>
+  );
 
   return (
     <aside
       role="region"
-      aria-label="Thông báo nổi từ quản trị viên"
-      className={`fixed bottom-4 right-4 z-50 w-[calc(100%-2rem)] max-w-sm rounded-3xl border-2 p-4 sm:p-5 shadow-xl backdrop-blur-md transition-all ${style.wrapper}`}
+      aria-label="Băng rôn thông báo từ quản trị viên"
+      className={`marquee-ribbon relative w-full border-b shadow-xs ${primaryStyle.bar}`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-black ${style.badge}`}
-        >
-          <Icon className="h-3.5 w-3.5" />
-          {style.badgeLabel}
-        </span>
+      <div className="mx-auto flex h-9 sm:h-10 max-w-full items-center">
+        {/* Left pinned badge */}
+        <div className="relative z-10 flex h-full shrink-0 items-center pl-2.5 sm:pl-4 pr-2 sm:pr-3">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2 sm:px-2.5 py-0.5 text-[11px] font-black backdrop-blur-xs ${primaryStyle.badge}`}
+          >
+            <PrimaryIcon className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden sm:inline">{primaryStyle.badgeLabel}</span>
+          </span>
+        </div>
 
-        <button
-          type="button"
-          onClick={handleDismiss}
-          aria-label="Đóng thông báo"
-          className="rounded-xl p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+        {/* Scrolling marquee viewport */}
+        <div className="relative flex-1 overflow-hidden py-1 [mask-image:linear-gradient(to_right,transparent,black_24px,black_calc(100%-24px),transparent)]">
+          <div
+            className="animate-marquee-ticker items-center"
+            style={{ animationDuration: `${durationSeconds}s` }}
+          >
+            {renderTrackItems("a", false)}
+            {renderTrackItems("b", true)}
+          </div>
+        </div>
 
-      <div className="mt-2.5 space-y-1.5">
-        <h3 className="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-snug">
-          {current.title}
-        </h3>
-        <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
-          {current.message}
-        </p>
-      </div>
-
-      <div className="mt-3.5 flex items-center justify-between gap-2">
-        {current.ctaLabel && current.ctaUrl ? (
-          current.ctaUrl.startsWith("/") ? (
-            <Link
-              href={current.ctaUrl}
-              onClick={handleDismiss}
-              className={`inline-flex items-center gap-1.5 rounded-2xl border-b-4 px-3.5 py-2 text-xs font-black transition-all active:translate-y-0.5 ${style.button}`}
-            >
-              <span>{current.ctaLabel}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          ) : (
-            <a
-              href={current.ctaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={handleDismiss}
-              className={`inline-flex items-center gap-1.5 rounded-2xl border-b-4 px-3.5 py-2 text-xs font-black transition-all active:translate-y-0.5 ${style.button}`}
-            >
-              <span>{current.ctaLabel}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </a>
-          )
-        ) : (
+        {/* Right pinned dismiss button */}
+        <div className="relative z-10 flex h-full shrink-0 items-center pl-1.5 pr-2 sm:pr-3">
           <button
             type="button"
-            onClick={handleDismiss}
-            className="text-xs font-extrabold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
+            onClick={handleDismissAll}
+            aria-label="Ẩn băng rôn thông báo"
+            title="Ẩn thông báo này"
+            className="inline-flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full bg-white/15 text-white/90 hover:bg-white/25 hover:text-white transition-colors cursor-pointer"
           >
-            Đã hiểu ✓
+            <X className="h-3.5 w-3.5" />
           </button>
-        )}
-
-        {visibleItems.length > 1 && (
-          <div className="flex items-center gap-1 text-[11px] font-black text-slate-500 dark:text-slate-400">
-            <button
-              type="button"
-              onClick={() =>
-                setIndex(
-                  (prev) => (prev - 1 + visibleItems.length) % visibleItems.length
-                )
-              }
-              aria-label="Thông báo trước"
-              className="rounded-lg p-1 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </button>
-            <span>
-              {index + 1}/{visibleItems.length}
-            </span>
-            <button
-              type="button"
-              onClick={() => setIndex((prev) => (prev + 1) % visibleItems.length)}
-              aria-label="Thông báo sau"
-              className="rounded-lg p-1 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
+        </div>
       </div>
     </aside>
   );

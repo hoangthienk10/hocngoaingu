@@ -36,7 +36,7 @@ export function KidsHeader() {
   const mascotInfo = account ? MASCOT_META[account.mascot] : MASCOT_META.bunny;
 
   return (
-    <header className="sticky top-0 z-40 border-b-2 border-amber-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md">
+    <header className="relative border-b-2 border-amber-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 sm:h-18 max-w-6xl items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6">
         {/* Brand Logo: Tiếng anh cho bé */}
         <div className="flex items-center gap-3 sm:gap-5 min-w-0">

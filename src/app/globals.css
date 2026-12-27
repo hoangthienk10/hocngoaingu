@@ -29,3 +29,30 @@
 .animate-float-slow {
   animation: floatSlow 3.4s ease-in-out infinite;
 }
+
+@keyframes marqueeTicker {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee-ticker {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: marqueeTicker 28s linear infinite;
+}
+
+.marquee-ribbon:hover .animate-marquee-ticker,
+.marquee-ribbon:focus-within .animate-marquee-ticker {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee-ticker {
+    animation-duration: 90s;
+  }
+}

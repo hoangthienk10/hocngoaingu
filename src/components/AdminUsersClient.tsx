@@ -1224,8 +1224,8 @@ export function AdminUsersClient({
                   Tạo thông báo nổi mới
                 </h2>
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  Thông báo nổi sẽ xuất hiện ở góc màn hình của tất cả tài khoản
-                  thuộc đối tượng nhận trên toàn website.
+                  Thông báo sẽ chạy dạng băng rôn chữ trên đầu trang web cho tất cả tài khoản
+                  thuộc đối tượng nhận.
                 </p>
               </div>
 
@@ -1391,37 +1391,73 @@ export function AdminUsersClient({
             <div className="lg:col-span-5 rounded-3xl border-2 border-dashed border-amber-300 dark:border-slate-700 bg-amber-50/50 dark:bg-slate-900/50 p-5 sm:p-6 flex flex-col justify-between space-y-4">
               <div className="space-y-1">
                 <span className="text-[11px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
-                  Xem trước hiển thị nổi (Live Preview)
+                  Xem trước băng rôn đầu trang (Live Preview)
                 </span>
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  Đây là giao diện nổi mà học viên sẽ thấy ở góc dưới màn hình.
+                  Đây là dải thông báo chạy chữ mà học viên sẽ thấy ngay trên đầu trang web (di chuột vào sẽ tự tạm dừng để đọc).
                 </p>
               </div>
 
-              <div className="rounded-3xl border-2 border-sky-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-md space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-black ${previewVariant.badgeClass}`}
-                  >
-                    <PreviewIcon className="h-3.5 w-3.5" />
-                    {previewVariant.label}
-                  </span>
-                  <X className="h-4 w-4 text-slate-400" />
-                </div>
-                <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  {annTitle.trim() || "Tiêu đề thông báo sẽ hiện ở đây"}
-                </h3>
-                <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 whitespace-pre-line">
-                  {annMessage.trim() ||
-                    "Nội dung thông báo ngắn gọn gửi tới tất cả tài khoản sẽ hiện rõ ràng tại đây."}
-                </p>
-                {annCtaLabel.trim() && (
-                  <div className="pt-1">
-                    <span className="inline-flex items-center gap-1 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-3.5 py-1.5 text-xs font-black text-white">
-                      {annCtaLabel.trim()} →
+              <div className="overflow-hidden rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 shadow-md">
+                <div
+                  className={`marquee-ribbon flex h-10 items-center text-white ${
+                    annVariant === "celebration"
+                      ? "bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600"
+                      : annVariant === "promo"
+                      ? "bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500"
+                      : annVariant === "warning"
+                      ? "bg-gradient-to-r from-rose-600 via-red-600 to-orange-600"
+                      : "bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600"
+                  }`}
+                >
+                  <div className="shrink-0 pl-2.5 pr-2">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/20 px-2 py-0.5 text-[10px] font-black">
+                      <PreviewIcon className="h-3 w-3" />
+                      {previewVariant.label}
                     </span>
                   </div>
-                )}
+                  <div className="relative flex-1 overflow-hidden">
+                    <div
+                      className="animate-marquee-ticker items-center"
+                      style={{ animationDuration: "16s" }}
+                    >
+                      {[0, 1].map((copy) => (
+                        <div
+                          key={copy}
+                          className="flex shrink-0 items-center gap-3 pr-10 whitespace-nowrap text-xs"
+                        >
+                          <span className="font-black">
+                            ✦ {annTitle.trim() || "Tiêu đề thông báo sẽ chạy ở đây"}
+                          </span>
+                          <span className="text-white/60">•</span>
+                          <span className="font-semibold text-white/95">
+                            {(
+                              annMessage.trim() ||
+                              "Nội dung thông báo ngắn gọn gửi tới tất cả tài khoản sẽ chạy ngang trên đầu trang."
+                            ).replace(/\s+/g, " ")}
+                          </span>
+                          {annCtaLabel.trim() && (
+                            <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-black text-slate-900">
+                              {annCtaLabel.trim()} →
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="shrink-0 px-2">
+                    <X className="h-3.5 w-3.5 text-white/80" />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between px-3.5 py-2.5 bg-white dark:bg-slate-900 border-t border-amber-100 dark:border-slate-800">
+                  <div className="flex items-center gap-1.5 text-xs font-black text-slate-800 dark:text-white">
+                    <span>🐣</span>
+                    <span>Tiếng anh cho bé</span>
+                  </div>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    Thanh điều hướng bên dưới
+                  </span>
+                </div>
               </div>
 
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
