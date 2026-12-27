@@ -158,7 +158,7 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                     href="/auth/register"
                     className="text-sky-700 underline underline-offset-4 hover:text-sky-900"
                   >
-                    đăng ký tài khoản xác thực bằng Email hoặc Số điện thoại
+                    đăng ký tài khoản xác nhận qua đường link Email
                   </Link>{" "}
                   để lưu sao vàng của bé.
                 </span>

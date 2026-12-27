@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { KidsAuthForm } from "@/components/KidsAuthForm";
 
 export const metadata: Metadata = {
-  title: "Đăng ký & Xác thực OTP — Tiếng anh cho bé",
+  title: "Đăng ký & Xác nhận Email — Tiếng anh cho bé",
   description:
-    "Tạo tài khoản Tiếng anh cho bé với bước xác thực OTP 6 chữ số qua Email hoặc Số điện thoại.",
+    "Tạo tài khoản Tiếng anh cho bé và kích hoạt nhanh bằng đường link xác nhận gửi thẳng vào Email phụ huynh.",
 };
 
 export default function RegisterPage() {

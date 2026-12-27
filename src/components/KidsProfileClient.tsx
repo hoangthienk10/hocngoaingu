@@ -173,8 +173,8 @@ export function KidsProfileClient() {
             Tạo tài khoản để lưu Sao vàng cho bé!
           </h1>
           <p className="text-sm font-semibold text-slate-600 leading-relaxed">
-            Phụ huynh có thể đăng ký nhanh bằng Email hoặc Số điện thoại kèm mã
-            xác thực OTP để lưu trữ bộ sưu tập Sao vàng ⭐ và bài học AI riêng
+            Phụ huynh có thể đăng ký nhanh bằng Email và kích hoạt qua đường
+            link xác nhận để lưu trữ bộ sưu tập Sao vàng ⭐ và bài học AI riêng
             của bé.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
@@ -183,7 +183,7 @@ export function KidsProfileClient() {
               className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-6 py-3 text-sm font-black text-white hover:bg-sky-600"
             >
               <UserPlus className="h-4 w-4" />
-              Đăng ký xác thực OTP
+              Đăng ký qua Email
             </Link>
             <Link
               href="/auth/login"

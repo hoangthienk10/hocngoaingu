@@ -228,7 +228,7 @@ export function KidsHeader() {
                 onClick={() => setMobileOpen(false)}
                 className="rounded-2xl bg-sky-500 border-b-4 border-sky-700 py-2.5 text-center text-sm font-extrabold text-white"
               >
-                Đăng ký OTP
+                Đăng ký Email
               </Link>
             </div>
           )}

@@ -1,27 +1,43 @@
 import { NextResponse } from "next/server";
-import { normalizeContact } from "@/lib/otp-store";
-import { registerUserRepo } from "@/lib/server/auth-repository";
+import {
+  findUserByIdRepo,
+  registerUserRepo,
+} from "@/lib/server/auth-repository";
 import { setSessionCookie } from "@/lib/server/auth-session";
 import {
-  clearOtpVerifiedProofCookie,
-  getOtpVerifiedProofCookie,
-} from "@/lib/server/otp-token";
-import type { ContactType, KidStage, MascotId } from "@/types/kids";
+  createSupabaseAnonClient,
+  isSupabaseConfigured,
+} from "@/lib/server/supabase";
+import type { KidStage, MascotId } from "@/types/kids";
 
 export const runtime = "nodejs";
+
+function resolveAppOrigin(request: Request): string {
+  const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (configured && /^https?:\/\//i.test(configured)) {
+    return configured.replace(/\/+$/, "");
+  }
+  const url = new URL(request.url);
+  return `${url.protocol}//${url.host}`;
+}
+
+function maskEmail(email: string): string {
+  const [userPart, domain] = email.split("@");
+  if (!domain) return email;
+  const visible = userPart.slice(0, Math.min(2, userPart.length));
+  return `${visible}***@${domain}`;
+}
 
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
       name?: string;
       childName?: string;
-      contact?: string;
       email?: string;
-      contactType?: ContactType;
+      contact?: string;
       password?: string;
       stage?: KidStage;
       mascot?: MascotId;
-      verifiedAt?: string | null;
       role?: string;
     };
 
@@ -37,9 +53,7 @@ export async function POST(request: Request) {
     }
 
     const name = (body.name ?? body.childName ?? "").trim();
-    const contact = (body.contact ?? body.email ?? "").trim();
-    const contactType: ContactType =
-      body.contactType === "phone" ? "phone" : "email";
+    const email = (body.email ?? body.contact ?? "").trim().toLowerCase();
     const password = body.password ?? "";
 
     if (name.length < 2) {
@@ -48,9 +62,12 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (!contact) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
-        { ok: false, error: "Vui lòng nhập Email hoặc Số điện thoại." },
+        {
+          ok: false,
+          error: "Email chưa đúng định dạng (ví dụ: phuhuynh@gmail.com).",
+        },
         { status: 400 }
       );
     }
@@ -58,24 +75,6 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { ok: false, error: "Mật khẩu cần có ít nhất 6 ký tự." },
         { status: 400 }
-      );
-    }
-
-    // Require signed server-side OTP verification proof (prevents bypassing /api/auth/verify-otp)
-    const normalized = normalizeContact(contact, contactType);
-    const proof = await getOtpVerifiedProofCookie();
-    if (
-      !proof ||
-      proof.contactType !== contactType ||
-      proof.contact !== normalized
-    ) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error:
-            "Vui lòng hoàn tất bước xác thực mã OTP thật qua Email hoặc SMS trước khi tạo tài khoản.",
-        },
-        { status: 403 }
       );
     }
 
@@ -87,14 +86,98 @@ export async function POST(request: Request) {
         : "primary_1_2";
     const mascot: MascotId = body.mascot ?? "bunny";
 
+    // Real Supabase Auth Email Confirmation Link flow
+    if (isSupabaseConfigured()) {
+      const anon = createSupabaseAnonClient();
+      const emailRedirectTo = `${resolveAppOrigin(request)}/auth/callback`;
+
+      const { data, error } = await anon.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo,
+          data: {
+            name,
+            stage,
+            mascot,
+            contact_type: "email",
+          },
+        },
+      });
+
+      if (error) {
+        const lower = error.message.toLowerCase();
+        const friendly = lower.includes("rate limit")
+          ? "Hệ thống gửi email miễn phí của Supabase tạm chạm giới hạn giờ. Vui lòng thử lại sau ít phút hoặc cấu hình Custom SMTP trong Supabase Dashboard."
+          : lower.includes("already registered")
+          ? "Email này đã được đăng ký. Phụ huynh hãy chuyển sang Đăng nhập!"
+          : error.message;
+        return NextResponse.json(
+          { ok: false, error: friendly },
+          { status: error.status === 429 ? 429 : 400 }
+        );
+      }
+
+      // Supabase returns empty identities array for already-registered emails when confirm email is enabled
+      if (
+        data.user &&
+        Array.isArray(data.user.identities) &&
+        data.user.identities.length === 0
+      ) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Email này đã được đăng ký. Phụ huynh hãy chuyển sang Đăng nhập!",
+          },
+          { status: 409 }
+        );
+      }
+
+      // If Confirm Email is disabled in Supabase Auth, session is returned immediately
+      if (data.session && data.user) {
+        const profile = await findUserByIdRepo(data.user.id, {
+          sbAccessToken: data.session.access_token,
+        });
+        await setSessionCookie(data.user.id, profile?.role ?? "user", {
+          provider: "supabase",
+          sbAccessToken: data.session.access_token,
+          sbRefreshToken: data.session.refresh_token,
+        });
+        return NextResponse.json(
+          {
+            ok: true,
+            requiresEmailConfirmation: false,
+            backend: "supabase",
+            user: profile,
+          },
+          { status: 201 }
+        );
+      }
+
+      return NextResponse.json(
+        {
+          ok: true,
+          requiresEmailConfirmation: true,
+          backend: "supabase",
+          email,
+          maskedEmail: maskEmail(email),
+          message: `Đường link xác nhận đăng ký đã được gửi tới ${maskEmail(
+            email
+          )}. Phụ huynh hãy mở hộp thư (kể cả mục Spam) và nhấn vào link xác nhận để kích hoạt tài khoản!`,
+        },
+        { status: 201 }
+      );
+    }
+
+    // Local fallback when Supabase env vars are not set
     const created = await registerUserRepo({
       name,
-      contact: normalized,
-      contactType,
+      contact: email,
+      contactType: "email",
       password,
       stage,
       mascot,
-      verifiedAt: proof.verifiedAt,
+      verifiedAt: new Date().toISOString(),
     });
 
     if (!created.ok) {
@@ -104,7 +187,6 @@ export async function POST(request: Request) {
       );
     }
 
-    await clearOtpVerifiedProofCookie();
     await setSessionCookie(created.user.id, created.user.role, {
       provider: created.provider,
       sbAccessToken: created.sbAccessToken,
@@ -114,7 +196,8 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: true,
-        backend: created.provider === "supabase" ? "supabase" : "local-db",
+        requiresEmailConfirmation: false,
+        backend: "local-db",
         user: created.user,
       },
       { status: 201 }
