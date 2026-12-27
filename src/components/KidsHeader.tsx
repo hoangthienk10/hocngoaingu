@@ -37,19 +37,19 @@ export function KidsHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b-2 border-amber-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md">
-      <div className="mx-auto flex h-18 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 sm:h-18 max-w-6xl items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6">
         {/* Brand Logo: Tiếng anh cho bé */}
-        <div className="flex items-center gap-5 min-w-0">
+        <div className="flex items-center gap-3 sm:gap-5 min-w-0">
           <Link
             href="/"
             onClick={() => setMobileOpen(false)}
-            className="flex items-center gap-2.5 group shrink-0"
+            className="flex items-center gap-2 sm:gap-2.5 group min-w-0"
           >
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 text-2xl shadow-sm border-b-4 border-orange-500 transition-transform group-hover:scale-105">
+            <div className="flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 text-xl sm:text-2xl shadow-sm border-b-4 border-orange-500 transition-transform group-hover:scale-105">
               🐣
             </div>
-            <div className="flex flex-col">
-              <span className="text-lg sm:text-xl font-black tracking-tight text-slate-900 dark:text-white leading-none">
+            <div className="flex flex-col min-w-0">
+              <span className="text-[15px] sm:text-xl font-black tracking-tight text-slate-900 dark:text-white leading-none whitespace-nowrap">
                 Tiếng anh <span className="text-orange-500">cho bé</span>
               </span>
               <span className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hidden sm:block mt-0.5">
@@ -98,7 +98,7 @@ export function KidsHeader() {
         </div>
 
         {/* Right: Dark mode + Stars + Account */}
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={toggleTheme}
@@ -107,7 +107,7 @@ export function KidsHeader() {
                 ? "Chuyển sang giao diện sáng"
                 : "Chuyển sang giao diện tối"
             }
-            className="flex h-10 w-10 items-center justify-center rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             {isThemeReady && theme === "dark" ? (
               <Sun className="h-4 w-4" />
@@ -116,7 +116,7 @@ export function KidsHeader() {
             )}
           </button>
 
-          <div className="flex items-center gap-2 rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-amber-50 dark:bg-slate-900 px-3 py-1.5 text-xs sm:text-sm font-black text-amber-700 dark:text-amber-300">
+          <div className="flex items-center gap-1.5 sm:gap-2 rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-amber-50 dark:bg-slate-900 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-black text-amber-700 dark:text-amber-300">
             <span className="inline-flex items-center gap-1">
               <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
               {isReady ? progress.totalStars : 0}
