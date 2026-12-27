@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
-import { speakEnglish } from "@/lib/speech";
+import { speakBilingual } from "@/lib/speech";
+import { computeStageUnlockMap } from "@/lib/stage-progression";
 import { KID_STAGE_META, type KidLesson, type KidStage } from "@/types/kids";
 
 const TOPIC_SUGGESTIONS = [
@@ -27,18 +28,33 @@ const TOPIC_SUGGESTIONS = [
 ];
 
 export function AiLessonStudioClient() {
-  const { account } = useKidsAuth();
+  const { account, isAuthReady } = useKidsAuth();
   const { progress, isReady, saveAiLesson, deleteAiLesson } = useKidsProgress();
 
-  const [topic, setTopic] = useState("");
-  const [stage, setStage] = useState<KidStage>(
-    account?.stage ?? "primary_1_2"
+  const accountStage: KidStage = account?.stage ?? "preschool";
+  const unlockMap = useMemo(
+    () =>
+      computeStageUnlockMap({
+        accountStage,
+        progress,
+        accountEstimatedLevel: account?.estimatedLevel,
+      }),
+    [account?.estimatedLevel, accountStage, progress]
   );
+
+  const [topic, setTopic] = useState("");
+  const [stage, setStage] = useState<KidStage>(accountStage);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [generatedLesson, setGeneratedLesson] = useState<KidLesson | null>(
     null
   );
+
+  useEffect(() => {
+    if (isAuthReady) {
+      setStage(account?.stage ?? "preschool");
+    }
+  }, [account?.stage, isAuthReady]);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -161,11 +177,16 @@ export function AiLessonStudioClient() {
                 className="w-full rounded-2xl border-2 border-violet-200 bg-white px-3.5 py-3 text-sm font-extrabold text-slate-800 focus:border-violet-500 focus:outline-none"
               >
                 {(["preschool", "primary_1_2", "primary_3_5"] as KidStage[]).map(
-                  (key) => (
-                    <option key={key} value={key}>
-                      {KID_STAGE_META[key].emoji} {KID_STAGE_META[key].label}
-                    </option>
-                  )
+                  (key) => {
+                    const unlocked = unlockMap[key].unlocked;
+                    return (
+                      <option key={key} value={key} disabled={!unlocked}>
+                        {unlocked ? KID_STAGE_META[key].emoji : "🔒"}{" "}
+                        {KID_STAGE_META[key].label}
+                        {!unlocked ? " (Chưa mở khóa)" : ""}
+                      </option>
+                    );
+                  }
                 )}
               </select>
             </div>
@@ -236,7 +257,9 @@ export function AiLessonStudioClient() {
               <button
                 key={card.id}
                 type="button"
-                onClick={() => speakEnglish(card.word, { rate: 0.78 })}
+                onClick={() =>
+                  speakBilingual(card.word, card.meaningVi, { enRate: 0.78 })
+                }
                 className={`rounded-2xl border-2 p-3 text-center transition-transform hover:scale-105 cursor-pointer ${card.cardBg}`}
               >
                 <div className="text-3xl">{card.emoji}</div>
