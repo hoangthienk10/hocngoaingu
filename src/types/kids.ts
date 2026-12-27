@@ -105,34 +105,34 @@ export const KID_STAGE_META: Record<
   }
 > = {
   preschool: {
-    label: "Mầm non (3 – 5 tuổi)",
-    shortLabel: "Mầm non",
+    label: "Bé 3 – 5 tuổi (Mầm non)",
+    shortLabel: "3 – 5 tuổi",
     ageRange: "3 – 5 tuổi",
     emoji: "🐣",
     badgeClass:
       "bg-amber-100 text-amber-800 border-amber-300",
     description:
-      "Chạm hình lớn nghe phát âm chậm, làm quen màu sắc, con vật, trái cây qua trò chơi vui.",
+      "Chạm 1 hình lớn — nghe 1 từ ngắn kèm giọng tiếng Việt dịu dàng. Làm quen màu sắc, con vật, trái cây không cần biết chữ.",
   },
   primary_1_2: {
-    label: "Tiểu học • Lớp 1 – 2",
-    shortLabel: "Lớp 1 – 2",
-    ageRange: "6 – 8 tuổi",
+    label: "Bé 6 – 7 tuổi (Lớp 1 – 2)",
+    shortLabel: "6 – 7 tuổi",
+    ageRange: "6 – 7 tuổi",
     emoji: "🎒",
     badgeClass:
       "bg-sky-100 text-sky-800 border-sky-300",
     description:
-      "Ghi nhớ từ vựng trường lớp, gia đình, ghép câu ngắn và nghe truyện song ngữ dễ hiểu.",
+      "Ghi nhớ từ vựng gia đình, đồ dùng học tập, hình khối & số đếm qua truyện song ngữ và trò chơi nghe chọn hình.",
   },
   primary_3_5: {
-    label: "Tiểu học • Lớp 3 – 5",
-    shortLabel: "Lớp 3 – 5",
-    ageRange: "8 – 11 tuổi",
+    label: "Bé 8 – 10 tuổi (Lớp 3 – 5)",
+    shortLabel: "8 – 10 tuổi",
+    ageRange: "8 – 10 tuổi",
     emoji: "🚀",
     badgeClass:
       "bg-emerald-100 text-emerald-800 border-emerald-300",
     description:
-      "Mở rộng mẫu câu giao tiếp, đọc hiểu đoạn ngắn, phát âm chuẩn IPA và thử thách săn sao.",
+      "Mở rộng mẫu câu giao tiếp hàng ngày, thời tiết, nghề nghiệp mơ ước, luyện phát âm chuẩn IPA và thử thách săn sao.",
   },
 };
 

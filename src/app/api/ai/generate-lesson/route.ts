@@ -4,6 +4,7 @@ import {
   buildQuizFromCards,
   generateLocalAiKidLesson,
 } from "@/lib/ai-lesson-engine";
+import { getServerSessionContext } from "@/lib/server/require-admin";
 import { KID_STAGE_META, type KidLesson, type KidStage } from "@/types/kids";
 
 const CARD_BGS = [
@@ -37,6 +38,18 @@ interface GeminiLessonJson {
 
 export async function POST(request: Request) {
   try {
+    const session = await getServerSessionContext();
+    if (!session) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Vui lòng đăng ký hoặc đăng nhập tài khoản để sử dụng Xưởng tạo bài học AI!",
+        },
+        { status: 401 }
+      );
+    }
+
     const body = (await request.json()) as {
       topic?: string;
       stage?: KidStage;
@@ -51,12 +64,16 @@ export async function POST(request: Request) {
       );
     }
 
-    const stage: KidStage =
+    const requestedStage: KidStage =
       body.stage === "preschool" ||
       body.stage === "primary_1_2" ||
       body.stage === "primary_3_5"
         ? body.stage
-        : "primary_1_2";
+        : session.user.stage;
+
+    // Strict age enforcement: learners can only generate lessons for their own age group
+    const stage: KidStage =
+      session.user.role === "admin" ? requestedStage : session.user.stage;
 
     const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
 

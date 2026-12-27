@@ -5,16 +5,18 @@ import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle2,
+  Gift,
   Loader2,
+  Lock,
   Sparkles,
   Trash2,
+  UserPlus,
   Volume2,
   Wand2,
 } from "lucide-react";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
 import { speakBilingual } from "@/lib/speech";
-import { computeStageUnlockMap } from "@/lib/stage-progression";
 import { KID_STAGE_META, type KidLesson, type KidStage } from "@/types/kids";
 
 const TOPIC_SUGGESTIONS = [
@@ -31,16 +33,8 @@ export function AiLessonStudioClient() {
   const { account, isAuthReady } = useKidsAuth();
   const { progress, isReady, saveAiLesson, deleteAiLesson } = useKidsProgress();
 
+  const isAdmin = account?.role === "admin";
   const accountStage: KidStage = account?.stage ?? "preschool";
-  const unlockMap = useMemo(
-    () =>
-      computeStageUnlockMap({
-        accountStage,
-        progress,
-        accountEstimatedLevel: account?.estimatedLevel,
-      }),
-    [account?.estimatedLevel, accountStage, progress]
-  );
 
   const [topic, setTopic] = useState("");
   const [stage, setStage] = useState<KidStage>(accountStage);
@@ -51,10 +45,81 @@ export function AiLessonStudioClient() {
   );
 
   useEffect(() => {
-    if (isAuthReady) {
-      setStage(account?.stage ?? "preschool");
+    if (isAuthReady && account) {
+      setStage(account.stage);
     }
-  }, [account?.stage, isAuthReady]);
+  }, [account, isAuthReady]);
+
+  // Strict age isolation: regular learners only see AI lessons matching their own age group
+  const visibleAiLessons = useMemo(() => {
+    if (!isReady) return [];
+    if (isAdmin) return progress.aiLessons;
+    return progress.aiLessons.filter((l) => l.stage === accountStage);
+  }, [accountStage, isAdmin, isReady, progress.aiLessons]);
+
+  if (!isAuthReady) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center text-slate-500 font-bold">
+        Đang mở Xưởng bài học AI...
+      </div>
+    );
+  }
+
+  // GUEST GATE: Must register / login to unlock AI Lesson Studio
+  if (!account) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-12">
+        <div className="rounded-[2rem] border-2 border-violet-200 dark:border-violet-800 bg-white dark:bg-slate-900 p-7 sm:p-10 text-center shadow-sm space-y-5">
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-400">
+            <Lock className="h-10 w-10" />
+          </div>
+
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 dark:bg-violet-950 px-3 py-0.5 text-xs font-black text-violet-700 dark:text-violet-300">
+              <Sparkles className="h-3.5 w-3.5" />
+              Tính năng dành cho thành viên
+            </span>
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+              Đăng ký tài khoản để mở Xưởng Bài Học AI!
+            </h1>
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+              Cô Thỏ AI sẽ tự tạo bài học theo sở thích của bé (Khủng long, Vũ
+              trụ, Công chúa, Xe cộ...) chuẩn đúng độ tuổi với giọng đọc nữ /
+              trẻ em đáng yêu ngay sau khi phụ huynh đăng ký tài khoản miễn phí!
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <Link
+              href="/auth/register?next=/ai-studio"
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-violet-600 border-b-4 border-violet-800 px-5 py-3.5 text-sm font-black text-white hover:bg-violet-700"
+            >
+              <UserPlus className="h-4 w-4" />
+              Đăng ký miễn phí ngay
+            </Link>
+            <Link
+              href="/auth/login?next=/ai-studio"
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 dark:border-slate-700 px-5 py-3.5 text-sm font-extrabold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+            >
+              Đăng nhập
+            </Link>
+          </div>
+
+          <div className="pt-1">
+            <Link
+              href="/#hoc-thu"
+              className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-400 hover:underline"
+            >
+              <Gift className="h-3.5 w-3.5" />
+              Hoặc học thử 1 bài miễn phí trên trang chủ trước
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const lockedStageMeta = KID_STAGE_META[accountStage];
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -64,13 +129,14 @@ export function AiLessonStudioClient() {
       return;
     }
 
+    const effectiveStage = isAdmin ? stage : accountStage;
     setError(null);
     setLoading(true);
     try {
       const res = await fetch("/api/ai/generate-lesson", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic: cleaned, stage }),
+        body: JSON.stringify({ topic: cleaned, stage: effectiveStage }),
       });
       const data = (await res.json()) as {
         ok: boolean;
@@ -95,7 +161,7 @@ export function AiLessonStudioClient() {
   return (
     <div className="mx-auto max-w-5xl px-4 sm:px-6 py-8 sm:py-10 space-y-8">
       {/* Studio Hero */}
-      <section className="rounded-[2rem] border-2 border-violet-200 bg-gradient-to-br from-violet-100 via-white to-sky-100 p-6 sm:p-9 shadow-sm space-y-6">
+      <section className="rounded-[2rem] border-2 border-violet-200 dark:border-slate-800 bg-gradient-to-br from-violet-100 via-white to-sky-100 dark:from-violet-950/60 dark:via-slate-900 dark:to-sky-950/60 p-6 sm:p-9 shadow-sm space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl bg-violet-500 text-4xl text-white border-b-4 border-violet-700 animate-float-slow">
             🐰
@@ -105,13 +171,13 @@ export function AiLessonStudioClient() {
               <Sparkles className="h-3.5 w-3.5" />
               Xưởng Tạo Bài Học Bằng AI
             </span>
-            <h1 className="text-2xl sm:text-4xl font-black text-slate-900">
-              Cô Thỏ AI tạo bài học theo sở thích của bé!
+            <h1 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white">
+              Cô Thỏ AI tạo bài học theo sở thích của {account.childName}!
             </h1>
-            <p className="text-sm sm:text-base font-semibold text-slate-600">
-              Chỉ cần chọn độ tuổi và nhập chủ đề bé yêu thích — AI tự động tạo
-              bộ thẻ từ phát âm chuẩn, truyện kể song ngữ và trò chơi săn sao
-              ngay lập tức.
+            <p className="text-sm sm:text-base font-semibold text-slate-600 dark:text-slate-300">
+              Nhập chủ đề bé yêu thích — AI tự động tạo bộ thẻ 1 hình – 1 từ,
+              truyện kể song ngữ và trò chơi săn sao chuẩn độ tuổi{" "}
+              <strong>{lockedStageMeta.ageRange}</strong>.
             </p>
           </div>
         </div>
@@ -120,7 +186,7 @@ export function AiLessonStudioClient() {
         <form onSubmit={handleGenerate} className="space-y-5">
           {/* Quick Suggestion Chips */}
           <div className="space-y-2">
-            <p className="text-xs font-extrabold uppercase tracking-wider text-violet-700">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-violet-700 dark:text-violet-300">
               Chạm nhanh chủ đề bé thích:
             </p>
             <div className="flex flex-wrap gap-2">
@@ -135,7 +201,7 @@ export function AiLessonStudioClient() {
                   className={`inline-flex items-center gap-1.5 rounded-2xl border-2 px-3.5 py-2 text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                     topic === item.label
                       ? "border-violet-500 bg-violet-600 text-white"
-                      : "border-white bg-white/90 text-slate-700 hover:border-violet-300"
+                      : "border-white dark:border-slate-700 bg-white/90 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-violet-300"
                   }`}
                 >
                   <span>{item.emoji}</span>
@@ -149,7 +215,7 @@ export function AiLessonStudioClient() {
             <div className="md:col-span-6 space-y-1.5">
               <label
                 htmlFor="ai-topic"
-                className="block text-xs font-extrabold text-slate-700"
+                className="block text-xs font-extrabold text-slate-700 dark:text-slate-300"
               >
                 Hoặc tự nhập chủ đề bất kỳ
               </label>
@@ -159,36 +225,41 @@ export function AiLessonStudioClient() {
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder="Ví dụ: Khủng long, Vũ trụ, Ngày Tết, Siêu nhân..."
-                className="w-full rounded-2xl border-2 border-violet-200 bg-white px-4 py-3 text-sm sm:text-base font-bold text-slate-900 placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
+                className="w-full rounded-2xl border-2 border-violet-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3 text-sm sm:text-base font-bold text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-violet-500 focus:outline-none"
               />
             </div>
 
             <div className="md:col-span-3 space-y-1.5">
               <label
                 htmlFor="ai-stage"
-                className="block text-xs font-extrabold text-slate-700"
+                className="block text-xs font-extrabold text-slate-700 dark:text-slate-300"
               >
-                Độ tuổi / Lớp của bé
+                Độ tuổi của bé
               </label>
-              <select
-                id="ai-stage"
-                value={stage}
-                onChange={(e) => setStage(e.target.value as KidStage)}
-                className="w-full rounded-2xl border-2 border-violet-200 bg-white px-3.5 py-3 text-sm font-extrabold text-slate-800 focus:border-violet-500 focus:outline-none"
-              >
-                {(["preschool", "primary_1_2", "primary_3_5"] as KidStage[]).map(
-                  (key) => {
-                    const unlocked = unlockMap[key].unlocked;
-                    return (
-                      <option key={key} value={key} disabled={!unlocked}>
-                        {unlocked ? KID_STAGE_META[key].emoji : "🔒"}{" "}
-                        {KID_STAGE_META[key].label}
-                        {!unlocked ? " (Chưa mở khóa)" : ""}
+              {isAdmin ? (
+                <select
+                  id="ai-stage"
+                  value={stage}
+                  onChange={(e) => setStage(e.target.value as KidStage)}
+                  className="w-full rounded-2xl border-2 border-violet-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-3 text-sm font-extrabold text-slate-800 dark:text-white focus:border-violet-500 focus:outline-none"
+                >
+                  {(["preschool", "primary_1_2", "primary_3_5"] as KidStage[]).map(
+                    (key) => (
+                      <option key={key} value={key}>
+                        {KID_STAGE_META[key].emoji} {KID_STAGE_META[key].label}
                       </option>
-                    );
-                  }
-                )}
-              </select>
+                    )
+                  )}
+                </select>
+              ) : (
+                <div
+                  id="ai-stage"
+                  className="flex h-[50px] items-center gap-2 rounded-2xl border-2 border-violet-200 dark:border-slate-700 bg-violet-50/70 dark:bg-slate-900 px-3.5 text-sm font-black text-violet-900 dark:text-violet-200"
+                >
+                  <span>{lockedStageMeta.emoji}</span>
+                  <span className="truncate">{lockedStageMeta.label}</span>
+                </div>
+              )}
             </div>
 
             <div className="md:col-span-3 flex items-end">
@@ -222,18 +293,18 @@ export function AiLessonStudioClient() {
 
       {/* GENERATED LESSON PREVIEW */}
       {generatedLesson && (
-        <section className="rounded-[2rem] border-2 border-emerald-300 bg-white p-6 sm:p-8 shadow-sm space-y-5">
+        <section className="rounded-[2rem] border-2 border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-3xl">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-3xl">
                 {generatedLesson.iconEmoji}
               </div>
               <div>
-                <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-700">
+                <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="h-4 w-4" />
                   Đã tạo xong &amp; lưu vào kho bài học của bé!
                 </span>
-                <h2 className="text-xl sm:text-2xl font-black text-slate-900">
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
                   {generatedLesson.title}
                 </h2>
               </div>
@@ -248,7 +319,7 @@ export function AiLessonStudioClient() {
             </Link>
           </div>
 
-          <p className="text-sm font-semibold text-slate-600">
+          <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
             🐰 {generatedLesson.aiTeacherIntro}
           </p>
 
@@ -278,31 +349,33 @@ export function AiLessonStudioClient() {
 
       {/* SAVED AI LESSONS LIST */}
       <section className="space-y-4">
-        <h2 className="text-xl font-black text-slate-900">
-          Bộ sưu tập bài học AI của bé ({isReady ? progress.aiLessons.length : 0})
+        <h2 className="text-xl font-black text-slate-900 dark:text-white">
+          Bộ sưu tập bài học AI độ tuổi {lockedStageMeta.ageRange} (
+          {visibleAiLessons.length})
         </h2>
 
-        {isReady && progress.aiLessons.length === 0 ? (
-          <div className="rounded-3xl border-2 border-dashed border-amber-300 bg-white p-8 text-center text-sm font-bold text-slate-500">
-            Chưa có bài học AI nào. Hãy chọn một chủ đề phía trên để Cô Thỏ AI
-            tạo bài học đầu tiên cho bé nhé! ✨
+        {isReady && visibleAiLessons.length === 0 ? (
+          <div className="rounded-3xl border-2 border-dashed border-amber-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center text-sm font-bold text-slate-500 dark:text-slate-400">
+            Chưa có bài học AI nào cho độ tuổi {lockedStageMeta.ageRange}. Hãy
+            chọn một chủ đề phía trên để Cô Thỏ AI tạo bài học đầu tiên cho bé
+            nhé! ✨
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {(isReady ? progress.aiLessons : []).map((lesson) => (
+            {visibleAiLessons.map((lesson) => (
               <div
                 key={lesson.slug}
-                className="flex items-center justify-between gap-3 rounded-3xl border-2 border-violet-200 bg-white p-4 shadow-xs"
+                className="flex items-center justify-between gap-3 rounded-3xl border-2 border-violet-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-2xl">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-50 dark:bg-violet-950 text-2xl">
                     {lesson.iconEmoji}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm sm:text-base font-black text-slate-900 truncate">
+                    <p className="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate">
                       {lesson.title}
                     </p>
-                    <p className="text-xs font-bold text-slate-500">
+                    <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
                       {KID_STAGE_META[lesson.stage].shortLabel} •{" "}
                       {lesson.vocabCards.length} từ vựng
                     </p>
@@ -320,7 +393,7 @@ export function AiLessonStudioClient() {
                     type="button"
                     onClick={() => deleteAiLesson(lesson.slug)}
                     aria-label="Xóa bài học AI"
-                    className="rounded-xl border border-slate-200 p-2 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 p-2 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

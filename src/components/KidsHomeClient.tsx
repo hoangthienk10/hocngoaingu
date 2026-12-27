@@ -5,18 +5,21 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
-  Award,
+  BookOpen,
   CheckCircle2,
   Clock,
+  Gift,
+  GraduationCap,
   Headphones,
+  Heart,
   Lock,
   ShieldCheck,
   Sparkles,
   Star,
+  UserPlus,
   Volume2,
   Wand2,
 } from "lucide-react";
-import { StageLevelUpModal } from "@/components/StageLevelUpModal";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
 import {
@@ -25,10 +28,10 @@ import {
   speakVietnamese,
 } from "@/lib/speech";
 import {
-  computeStageUnlockMap,
-  getStageCompletion,
-  STAGE_ORDER,
-} from "@/lib/stage-progression";
+  readGuestTrialState,
+  TRIAL_LESSON_BY_STAGE,
+  type GuestTrialState,
+} from "@/lib/trial-access";
 import {
   KID_STAGE_META,
   MASCOT_META,
@@ -39,6 +42,8 @@ import {
 interface KidsHomeClientProps {
   baseLessons: KidLesson[];
 }
+
+const AGE_GROUPS: KidStage[] = ["preschool", "primary_1_2", "primary_3_5"];
 
 const SOUND_SPOTLIGHT_SAMPLES = [
   {
@@ -60,12 +65,52 @@ const SOUND_SPOTLIGHT_SAMPLES = [
     bg: "bg-sky-50 border-sky-200 text-sky-900",
   },
   {
-    word: "Dinosaur",
-    vi: "Khủng long",
-    emoji: "🦕",
+    word: "Star",
+    vi: "Ngôi sao",
+    emoji: "⭐",
     bg: "bg-emerald-50 border-emerald-200 text-emerald-900",
   },
 ];
+
+const AGE_PROGRAM_HIGHLIGHTS: Record<
+  KidStage,
+  {
+    focus: string;
+    points: string[];
+    accent: string;
+  }
+> = {
+  preschool: {
+    focus: "Nghe — Nhìn hình lớn — Bắt chước âm chuẩn",
+    points: [
+      "Mỗi khung hình đúng 1 từ vựng — 1 hình minh họa cỡ lớn, không gây rối mắt",
+      "Giọng nữ / trẻ em hướng dẫn tự động bằng tiếng Việt, bé chưa biết chữ vẫn tự học được",
+      "Chủ đề gần gũi: Màu sắc cầu vồng, Con vật đáng yêu, Trái cây ngọt ngào",
+    ],
+    accent:
+      "border-amber-200 dark:border-amber-900/70 bg-gradient-to-b from-amber-50/80 to-white dark:from-amber-950/30 dark:to-slate-900",
+  },
+  primary_1_2: {
+    focus: "Từ vựng nền tảng — Truyện kể song ngữ — Nghe chọn hình",
+    points: [
+      "Làm quen phát âm chuẩn, nhận diện mặt chữ và nghĩa tiếng Việt song song",
+      "Truyện kể tương tác Anh – Việt giúp bé hiểu ngay cách dùng từ trong ngữ cảnh",
+      "Chủ đề sát lớp 1–2: Gia đình yêu thương, Đồ dùng học tập, Hình khối vui nhộn",
+    ],
+    accent:
+      "border-sky-200 dark:border-sky-900/70 bg-gradient-to-b from-sky-50/80 to-white dark:from-sky-950/30 dark:to-slate-900",
+  },
+  primary_3_5: {
+    focus: "Mẫu câu giao tiếp — Phát âm IPA — Thử thách săn sao",
+    points: [
+      "Rèn phát âm chuẩn kèm phiên âm IPA và đọc câu hoàn chỉnh tự nhiên",
+      "Luyện nghe hiểu, điền câu và kể chuyện song ngữ nâng cao vốn từ",
+      "Chủ đề phong phú: Thời tiết & Bốn mùa, Một ngày năng động, Nghề nghiệp mơ ước",
+    ],
+    accent:
+      "border-emerald-200 dark:border-emerald-900/70 bg-gradient-to-b from-emerald-50/80 to-white dark:from-emerald-950/30 dark:to-slate-900",
+  },
+};
 
 const LESSON_THEME_STYLES: Record<
   KidLesson["themeColor"],
@@ -104,87 +149,109 @@ const LESSON_THEME_STYLES: Record<
 };
 
 export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
-  const { account, isAuthReady, updateProfile } = useKidsAuth();
-  const { progress, isReady, recordPlacementResult } = useKidsProgress();
+  const { account, isAuthReady } = useKidsAuth();
+  const { progress, isReady } = useKidsProgress();
 
-  // Strictly personalized to child's own stage (preschool by default for guest)
-  const accountStage: KidStage = account?.stage ?? "preschool";
-  const [selectedStage, setSelectedStage] = useState<KidStage>(accountStage);
+  // Guest trial selector (pick age group to try 1 sample lesson)
+  const [trialAge, setTrialAge] = useState<KidStage>("preschool");
+  const [guestTrial, setGuestTrial] = useState<GuestTrialState>({
+    startedSlug: null,
+    completedSlug: null,
+    completedAt: null,
+  });
+
   const [spotlightIdx, setSpotlightIdx] = useState(0);
   const [speakingSpotlight, setSpeakingSpotlight] = useState(false);
-  const [levelUpTarget, setLevelUpTarget] = useState<Exclude<
-    KidStage,
-    "preschool"
-  > | null>(null);
-  const [levelUpBanner, setLevelUpBanner] = useState<string | null>(null);
 
-  // Sync default stage strictly to logged-in account's stage
   useEffect(() => {
-    if (isAuthReady) {
-      setSelectedStage(account?.stage ?? "preschool");
-    }
-  }, [account?.stage, isAuthReady]);
+    setGuestTrial(readGuestTrialState());
+    const syncTrial = () => setGuestTrial(readGuestTrialState());
+    window.addEventListener("focus", syncTrial);
+    window.addEventListener("storage", syncTrial);
+    return () => {
+      window.removeEventListener("focus", syncTrial);
+      window.removeEventListener("storage", syncTrial);
+    };
+  }, []);
 
-  const unlockMap = useMemo(
-    () =>
-      computeStageUnlockMap({
-        accountStage,
-        progress,
-        accountEstimatedLevel: account?.estimatedLevel,
-      }),
-    [account?.estimatedLevel, accountStage, progress]
-  );
+  const isLoggedIn = isAuthReady && Boolean(account);
+  const accountStage: KidStage = account?.stage ?? "preschool";
+  const accountStageMeta = KID_STAGE_META[accountStage];
+  const mascot = account ? MASCOT_META[account.mascot] : MASCOT_META.bunny;
 
   const allLessons = useMemo(
     () => [...(isReady ? progress.aiLessons : []), ...baseLessons],
     [baseLessons, isReady, progress.aiLessons]
   );
 
-  // ONLY lessons belonging to the currently selected stage (never mixed!)
-  const stageLessons = useMemo(
-    () => allLessons.filter((l) => l.stage === selectedStage),
-    [allLessons, selectedStage]
+  // STRICT AGE ISOLATION: Logged-in kids ONLY see lessons of their own exact age group
+  const myAgeLessons = useMemo(
+    () => allLessons.filter((l) => l.stage === accountStage),
+    [accountStage, allLessons]
   );
 
-  const currentStageMeta = KID_STAGE_META[selectedStage];
-  const selectedGate = unlockMap[selectedStage];
-  const currentStageCompletion = useMemo(
-    () => getStageCompletion(selectedStage, progress.completedSlugs),
-    [progress.completedSlugs, selectedStage]
+  const myBaseAgeLessons = useMemo(
+    () => baseLessons.filter((l) => l.stage === accountStage),
+    [accountStage, baseLessons]
   );
 
-  // Next locked stage above account's current unlocked progress
-  const nextLockedStage = useMemo<Exclude<KidStage, "preschool"> | null>(() => {
-    if (!unlockMap.primary_1_2.unlocked) return "primary_1_2";
-    if (!unlockMap.primary_3_5.unlocked) return "primary_3_5";
-    return null;
-  }, [unlockMap]);
+  const completedMyBaseCount = useMemo(
+    () =>
+      myBaseAgeLessons.filter((l) => progress.completedSlugs.includes(l.slug))
+        .length,
+    [myBaseAgeLessons, progress.completedSlugs]
+  );
 
-  const mascot = account ? MASCOT_META[account.mascot] : MASCOT_META.bunny;
-  const firstUnlockedLesson =
-    allLessons.find((l) => l.stage === accountStage) ?? allLessons[0];
+  const nextRecommendedLesson = useMemo(() => {
+    const unfinished = myAgeLessons.find(
+      (l) => !progress.completedSlugs.includes(l.slug)
+    );
+    return unfinished ?? myAgeLessons[0] ?? baseLessons[0];
+  }, [baseLessons, myAgeLessons, progress.completedSlugs]);
+
+  // Designated 1 free trial lesson for the selected guest age group
+  const selectedTrialLesson = useMemo(() => {
+    const slug = TRIAL_LESSON_BY_STAGE[trialAge];
+    return (
+      baseLessons.find((l) => l.slug === slug) ??
+      baseLessons.find((l) => l.stage === trialAge) ??
+      baseLessons[0]
+    );
+  }, [baseLessons, trialAge]);
+
+  const lockedPreviewLessonsForTrialAge = useMemo(
+    () =>
+      baseLessons.filter(
+        (l) => l.stage === trialAge && l.slug !== selectedTrialLesson?.slug
+      ),
+    [baseLessons, selectedTrialLesson?.slug, trialAge]
+  );
+
+  const trialCompleted = Boolean(guestTrial.completedSlug);
   const spotlightItem = SOUND_SPOTLIGHT_SAMPLES[spotlightIdx];
 
   const handlePlayHeroIntro = () => {
-    const intro = account
-      ? `Chào bé ${account.childName}! Hôm nay chúng mình cùng học tiếng Anh cấp ${KID_STAGE_META[accountStage].label} thật vui nhé!`
-      : "Chào bé yêu! Chào mừng bé đến với Tiếng anh cho bé. Hãy chạm vào hình để nghe tiếng Anh và tiếng Việt nhé!";
+    const intro = isLoggedIn && account
+      ? `Chào bé ${account.childName}! Hôm nay cô Thỏ rất vui được đồng hành cùng bé trong chương trình tiếng Anh độ tuổi ${accountStageMeta.ageRange}. Bé hãy chọn một bài học bên dưới để bắt đầu nhé!`
+      : "Xin chào ba mẹ và các bé yêu! Chào mừng đến với Tiếng anh cho bé — chương trình học tiếng Anh cá thể hóa theo từng độ tuổi từ 3 đến 10 tuổi. Mỗi bài học đều có cô Thỏ tự động hướng dẫn bằng giọng tiếng Việt thật dễ thương!";
     speakVietnamese(intro);
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-7 sm:py-10 space-y-10">
-      {/* HERO BANNER */}
+    <div className="mx-auto max-w-6xl px-4 sm:px-6 py-7 sm:py-10 space-y-12">
+      {/* ==================================================================== */}
+      {/* 1. HERO: PROGRAM INTRODUCTION & GUIDANCE                             */}
+      {/* ==================================================================== */}
       <section className="relative overflow-hidden rounded-[2rem] border-2 border-amber-200 dark:border-slate-800 bg-gradient-to-br from-sky-100 via-amber-50 to-rose-100 dark:from-slate-900 dark:via-slate-900 dark:to-sky-950 p-6 sm:p-10 shadow-sm">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
           <div className="lg:col-span-7 space-y-5">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-2 rounded-full border-2 border-white dark:border-slate-700 bg-white/85 dark:bg-slate-800 px-4 py-1.5 text-xs sm:text-sm font-extrabold text-orange-600 dark:text-amber-300 shadow-xs">
+              <div className="inline-flex items-center gap-2 rounded-full border-2 border-white dark:border-slate-700 bg-white/90 dark:bg-slate-800 px-4 py-1.5 text-xs sm:text-sm font-extrabold text-orange-600 dark:text-amber-300 shadow-xs">
                 <Sparkles className="h-4 w-4 text-amber-500" />
                 <span>
-                  {isAuthReady && account
-                    ? `Chương trình riêng cho ${account.childName} • ${KID_STAGE_META[accountStage].emoji} ${KID_STAGE_META[accountStage].shortLabel}`
-                    : "Chương trình cá thể hóa cho Mầm non & Tiểu học"}
+                  {isLoggedIn && account
+                    ? `Chương trình riêng cho ${account.childName} • ${accountStageMeta.emoji} ${accountStageMeta.label}`
+                    : "Chương trình Tiếng Anh chuẩn độ tuổi 3 – 10 tuổi"}
                 </span>
               </div>
 
@@ -194,61 +261,101 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                 className="inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300 bg-white/90 dark:bg-slate-800 px-3.5 py-1.5 text-xs font-black text-amber-800 dark:text-amber-300 hover:bg-amber-50 cursor-pointer"
               >
                 <Volume2 className="h-3.5 w-3.5" />
-                🇻🇳 Nghe lời chào
+                🇻🇳 Nghe cô Thỏ giới thiệu
               </button>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.15]">
-              Học tiếng Anh thật vui mỗi ngày cùng{" "}
-              <span className="text-sky-600 dark:text-sky-400">Tiếng anh</span>{" "}
-              <span className="text-orange-500">cho bé!</span>
-            </h1>
+            {isLoggedIn && account ? (
+              <>
+                <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.15]">
+                  Chào mừng bé{" "}
+                  <span className="text-sky-600 dark:text-sky-400">
+                    {account.childName}
+                  </span>{" "}
+                  quay lại học vui! {mascot.emoji}
+                </h1>
+                <p className="text-sm sm:text-lg font-semibold text-slate-700 dark:text-slate-300 leading-relaxed max-w-2xl">
+                  Tất cả bài học bên dưới đều được cá thể hóa{" "}
+                  <strong>riêng cho độ tuổi {accountStageMeta.ageRange}</strong>.
+                  Ngay khi bé mở bài, Cô Thỏ sẽ tự động cất giọng hướng dẫn từng
+                  bước một!
+                </p>
 
-            <p className="text-sm sm:text-lg font-semibold text-slate-700 dark:text-slate-300 leading-relaxed max-w-2xl">
-              Mỗi màn hình chỉ tập trung <strong>1 hình ảnh lớn — 1 từ vựng</strong>{" "}
-              kèm giọng đọc <strong>Tiếng Anh &amp; Tiếng Việt</strong> chậm rõ,
-              giúp các bé Mầm non &amp; Tiểu học dễ nhớ, không rối mắt!
-            </p>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+                  {nextRecommendedLesson && (
+                    <Link
+                      href={`/bai-hoc/${nextRecommendedLesson.slug}`}
+                      className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-6 py-3.5 text-base font-black text-white shadow-sm hover:bg-emerald-600 active:translate-y-0.5 transition-all"
+                    >
+                      <span>🚀 Học tiếp: {nextRecommendedLesson.title}</span>
+                      <ArrowRight className="h-5 w-5 shrink-0" />
+                    </Link>
+                  )}
 
-            {/* Chunky 3D Kid-Friendly CTAs */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
-              <Link
-                href={`/bai-hoc/${firstUnlockedLesson.slug}`}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-6 py-3.5 text-base font-black text-white shadow-sm hover:bg-emerald-600 active:translate-y-0.5 transition-all"
-              >
-                <span>
-                  🚀 Vào học {KID_STAGE_META[accountStage].shortLabel} ngay
-                </span>
-                <ArrowRight className="h-5 w-5" />
-              </Link>
+                  <Link
+                    href="/ai-studio"
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-violet-500 border-b-4 border-violet-700 px-6 py-3.5 text-base font-black text-white shadow-sm hover:bg-violet-600 active:translate-y-0.5 transition-all"
+                  >
+                    <Wand2 className="h-5 w-5" />
+                    <span>Tạo bài học AI ✨</span>
+                  </Link>
+                </div>
+              </>
+            ) : (
+              <>
+                <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.15]">
+                  Khơi nguồn yêu thích Tiếng Anh cùng{" "}
+                  <span className="text-sky-600 dark:text-sky-400">
+                    Tiếng anh
+                  </span>{" "}
+                  <span className="text-orange-500">cho bé!</span>
+                </h1>
 
-              <Link
-                href="/ai-studio"
-                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-violet-500 border-b-4 border-violet-700 px-6 py-3.5 text-base font-black text-white shadow-sm hover:bg-violet-600 active:translate-y-0.5 transition-all"
-              >
-                <Wand2 className="h-5 w-5" />
-                <span>Tạo bài học bằng AI ✨</span>
-              </Link>
-            </div>
+                <p className="text-sm sm:text-lg font-semibold text-slate-700 dark:text-slate-300 leading-relaxed max-w-2xl">
+                  Lộ trình học tiếng Anh được thiết kế riêng cho{" "}
+                  <strong>trẻ em Mầm non &amp; Tiểu học Việt Nam</strong>: mỗi
+                  khung hình tập trung <strong>1 hình lớn — 1 từ vựng</strong>,
+                  phân chia nghiêm ngặt theo đúng độ tuổi và có{" "}
+                  <strong>giọng nữ / trẻ em tự động hướng dẫn</strong> ngay khi
+                  bé vào bài.
+                </p>
 
-            {!account && (
-              <p className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400">
-                <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                <span>
-                  Phụ huynh có thể{" "}
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+                  <a
+                    href="#hoc-thu"
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-6 py-3.5 text-base font-black text-white shadow-sm hover:bg-emerald-600 active:translate-y-0.5 transition-all"
+                  >
+                    <Gift className="h-5 w-5" />
+                    <span>
+                      {trialCompleted
+                        ? "Xem kết quả học thử & Mở khóa"
+                        : "Học thử miễn phí ngay"}
+                    </span>
+                    <ArrowRight className="h-5 w-5" />
+                  </a>
+
                   <Link
                     href="/auth/register"
-                    className="text-sky-700 dark:text-sky-400 underline underline-offset-4 hover:text-sky-900"
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-6 py-3.5 text-base font-black text-white shadow-sm hover:bg-sky-600 active:translate-y-0.5 transition-all"
                   >
-                    đăng ký tài khoản xác nhận qua đường link Email
-                  </Link>{" "}
-                  để lưu lộ trình riêng và sao vàng của bé.
-                </span>
-              </p>
+                    <UserPlus className="h-5 w-5" />
+                    <span>Đăng ký tài khoản miễn phí</span>
+                  </Link>
+                </div>
+
+                <p className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-400">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span>
+                    Bé được <strong>học thử 1 bài miễn phí</strong> ngay trên
+                    trang chủ. Đăng ký tài khoản để mở toàn bộ kho bài học theo
+                    đúng độ tuổi &amp; Xưởng AI!
+                  </span>
+                </p>
+              </>
             )}
           </div>
 
-          {/* Right: SINGLE-FOCUS 1-WORD / 1-PICTURE SOUND CARD */}
+          {/* Right: 1-Word Interactive Voice Sample Card */}
           <div className="lg:col-span-5 rounded-3xl border-2 border-white dark:border-slate-700 bg-white/95 dark:bg-slate-900/95 p-5 shadow-md space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
@@ -259,10 +366,11 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                 </div>
                 <div>
                   <p className="text-sm font-black text-slate-900 dark:text-white">
-                    Chạm 1 hình — Nghe nói ngay!
+                    Nghe thử giọng cô Thỏ đáng yêu!
                   </p>
                   <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                    Từ thử {spotlightIdx + 1}/{SOUND_SPOTLIGHT_SAMPLES.length}
+                    Minh họa phương pháp 1 hình — 1 từ ({spotlightIdx + 1}/
+                    {SOUND_SPOTLIGHT_SAMPLES.length})
                   </p>
                 </div>
               </div>
@@ -311,7 +419,9 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                 spotlightItem.bg
               } ${speakingSpotlight ? "ring-4 ring-sky-300 scale-[1.01]" : ""}`}
             >
-              <span className="text-7xl leading-none">{spotlightItem.emoji}</span>
+              <span className="text-7xl leading-none">
+                {spotlightItem.emoji}
+              </span>
               <span className="text-2xl font-black text-slate-900 mt-1">
                 {spotlightItem.word}
               </span>
@@ -324,7 +434,7 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
               <button
                 type="button"
                 onClick={() =>
-                  speakEnglish(spotlightItem.word, { rate: 0.76 })
+                  speakEnglish(spotlightItem.word, { rate: 0.78 })
                 }
                 className="inline-flex items-center justify-center gap-1 rounded-xl bg-sky-500 border-b-4 border-sky-700 py-2 text-xs font-black text-white hover:bg-sky-600 cursor-pointer"
               >
@@ -356,319 +466,549 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
         </div>
       </section>
 
-      {levelUpBanner && (
-        <div className="rounded-3xl border-2 border-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-5 py-4 flex items-center gap-3 text-sm font-black text-emerald-800 dark:text-emerald-200">
-          <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-          <span>{levelUpBanner}</span>
-        </div>
-      )}
-
-      {/* PERSONALIZED 3-STAGE CURRICULUM ROADMAP */}
-      <section className="space-y-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-              Lộ trình học cá thể hóa theo cấp độ
-            </h2>
-            <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">
-              Bé học tập trung đúng cấp độ hiện tại — hoàn thành hết bài hoặc
-              vượt qua bài kiểm tra để mở khóa cấp cao hơn!
-            </p>
-          </div>
-
-          {nextLockedStage && (
-            <button
-              type="button"
-              onClick={() => setLevelUpTarget(nextLockedStage)}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-amber-500 border-b-4 border-amber-700 px-4 py-2.5 text-xs sm:text-sm font-black text-white hover:bg-amber-600 active:translate-y-0.5 cursor-pointer"
-            >
-              <Award className="h-4 w-4" />
-              <span>
-                Thi vượt cấp lên {KID_STAGE_META[nextLockedStage].shortLabel}
-              </span>
-            </button>
-          )}
-        </div>
-
-        {/* 3 Distinct Stage Stepper Cards (No Mixed "All" Tab!) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {STAGE_ORDER.map((stageKey, idx) => {
-            const info = KID_STAGE_META[stageKey];
-            const gate = unlockMap[stageKey];
-            const comp = getStageCompletion(stageKey, progress.completedSlugs);
-            const active = selectedStage === stageKey;
-
-            return (
-              <button
-                key={stageKey}
-                type="button"
-                onClick={() => setSelectedStage(stageKey)}
-                className={`text-left rounded-3xl border-2 p-4 transition-all cursor-pointer ${
-                  active
-                    ? gate.unlocked
-                      ? "border-sky-500 bg-sky-50 dark:bg-sky-950/60 ring-4 ring-sky-100 dark:ring-sky-950"
-                      : "border-amber-400 bg-amber-50 dark:bg-amber-950/40 ring-4 ring-amber-100 dark:ring-amber-950"
-                    : gate.unlocked
-                    ? "border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-sky-300"
-                    : "border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/50 opacity-85 hover:opacity-100"
-                }`}
+      {/* ==================================================================== */}
+      {/* 2A. IF LOGGED IN: STRICT AGE-PERSONALIZED LESSONS FOR THIS CHILD     */}
+      {/* ==================================================================== */}
+      {isLoggedIn && account && (
+        <section id="bai-hoc-cua-be" className="space-y-6">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-xs font-black ${accountStageMeta.badgeClass}`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-400">
-                    Cấp {idx + 1}
-                  </span>
-                  {gate.unlocked ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950 px-2.5 py-0.5 text-[11px] font-black text-emerald-700 dark:text-emerald-300">
-                      <CheckCircle2 className="h-3 w-3" />
-                      {comp.completed}/{comp.total} bài
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 px-2.5 py-0.5 text-[11px] font-black text-amber-800 dark:text-amber-300">
-                      <Lock className="h-3 w-3" />
-                      Đang khóa
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1.5 text-base font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <span>{info.emoji}</span>
-                  <span>{info.label}</span>
-                </p>
-                <p className="mt-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400 line-clamp-2">
-                  {gate.unlocked ? info.description : gate.reason}
-                </p>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* STAGE CONTENT: LOCKED PANEL OR PERSONALIZED LESSONS GRID */}
-        {!selectedGate.unlocked ? (
-          <div className="rounded-[2rem] border-2 border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 p-7 sm:p-10 text-center shadow-xs space-y-5">
-            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400">
-              <Lock className="h-10 w-10" />
-            </div>
-            <div className="space-y-2 max-w-xl mx-auto">
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-                Chương trình {currentStageMeta.emoji} {currentStageMeta.label}{" "}
-                đang được khóa
-              </h3>
-              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
-                Để bé học vững từng cấp độ mà không bị quá sức, bé có thể mở
-                khóa cấp <strong>{currentStageMeta.shortLabel}</strong> bằng 1
-                trong 2 cách:
+                {accountStageMeta.emoji} Chương trình cố định cho{" "}
+                {accountStageMeta.label}
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                Kho bài học riêng của {account.childName}
+              </h2>
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">
+                Bé chỉ học các bài được thiết kế riêng cho độ tuổi{" "}
+                <strong>{accountStageMeta.ageRange}</strong> — tập trung, đúng
+                sức và không bị lẫn sang độ tuổi khác.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl mx-auto text-left">
-              <div className="rounded-2xl border-2 border-sky-100 dark:border-slate-800 bg-sky-50/60 dark:bg-slate-950 p-4 space-y-1">
-                <p className="text-xs font-black text-sky-700 dark:text-sky-400">
-                  Cách 1: Học hết cấp trước đó
-                </p>
-                <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                  Tiến độ hiện tại: {selectedGate.prereqCompletedCount}/
-                  {selectedGate.prereqTotalCount} bài học cơ bản. Hoàn thành đủ
-                  sẽ tự động mở khóa!
-                </p>
-              </div>
-              <div className="rounded-2xl border-2 border-emerald-100 dark:border-slate-800 bg-emerald-50/60 dark:bg-slate-950 p-4 space-y-1">
-                <p className="text-xs font-black text-emerald-700 dark:text-emerald-400">
-                  Cách 2: Vượt qua bài kiểm tra lên cấp
-                </p>
-                <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                  Làm nhanh 5 câu hỏi nghe &amp; nhìn hình (có giọng tiếng Việt).
-                  Đạt ≥ 4/5 câu sẽ mở khóa ngay!
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap justify-center gap-3 pt-1">
-              {selectedStage !== "preschool" && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setLevelUpTarget(
-                      selectedStage as Exclude<KidStage, "preschool">
-                    )
-                  }
-                  className="inline-flex items-center gap-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-6 py-3 text-sm font-black text-white hover:bg-emerald-600 cursor-pointer"
-                >
-                  <Award className="h-4 w-4" />
-                  Làm bài kiểm tra mở khóa {currentStageMeta.shortLabel}
-                </button>
-              )}
-              {selectedGate.prerequisiteStage && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedStage(selectedGate.prerequisiteStage!)
-                  }
-                  className="inline-flex items-center gap-2 rounded-2xl border-2 border-slate-200 dark:border-slate-700 px-5 py-3 text-sm font-extrabold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
-                >
-                  Quay lại học{" "}
-                  {KID_STAGE_META[selectedGate.prerequisiteStage].shortLabel}
-                </button>
-              )}
+            <div className="flex items-center gap-3 rounded-2xl border-2 border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/40 px-4 py-2.5 text-xs sm:text-sm font-black text-emerald-800 dark:text-emerald-300">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>
+                Hoàn thành: {completedMyBaseCount}/{myBaseAgeLessons.length} bài
+                chính ({myAgeLessons.length} tổng bài)
+              </span>
             </div>
           </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-slate-800 px-4 py-3 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-300">
-              <span>
-                Đang hiển thị riêng chương trình{" "}
-                <strong className="text-sky-700 dark:text-sky-400">
-                  {currentStageMeta.emoji} {currentStageMeta.label}
-                </strong>{" "}
-                ({stageLessons.length} bài)
-              </span>
-              <span className="text-emerald-700 dark:text-emerald-400 font-black">
-                Tiến độ cơ bản: {currentStageCompletion.completed}/
-                {currentStageCompletion.total} bài
-              </span>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {stageLessons.map((lesson) => {
-                const style =
-                  LESSON_THEME_STYLES[lesson.themeColor] ??
-                  LESSON_THEME_STYLES.sky;
-                const stageInfo = KID_STAGE_META[lesson.stage];
-                const earnedStars = isReady
-                  ? progress.starsByLesson[lesson.slug] ?? 0
-                  : 0;
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {myAgeLessons.map((lesson) => {
+              const style =
+                LESSON_THEME_STYLES[lesson.themeColor] ??
+                LESSON_THEME_STYLES.sky;
+              const stageInfo = KID_STAGE_META[lesson.stage];
+              const earnedStars = isReady
+                ? progress.starsByLesson[lesson.slug] ?? 0
+                : 0;
 
-                return (
-                  <article
-                    key={lesson.slug}
-                    className={`flex flex-col justify-between rounded-3xl border-2 p-6 shadow-xs transition-all hover:-translate-y-1 hover:shadow-md ${style.card}`}
-                  >
-                    <div className="space-y-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-50 dark:bg-slate-800 border-2 border-amber-100 dark:border-slate-700 text-4xl">
-                          {lesson.iconEmoji}
-                        </div>
-                        <div className="flex flex-col items-end gap-1.5">
-                          <span
-                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${stageInfo.badgeClass}`}
-                          >
-                            {stageInfo.emoji} {stageInfo.shortLabel}
-                          </span>
-                          {lesson.aiGenerated && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2.5 py-0.5 text-[10px] font-black text-white">
-                              <Sparkles className="h-3 w-3" />
-                              Bài học AI
-                            </span>
-                          )}
-                        </div>
+              return (
+                <article
+                  key={lesson.slug}
+                  className={`flex flex-col justify-between rounded-3xl border-2 p-6 shadow-xs transition-all hover:-translate-y-1 hover:shadow-md ${style.card}`}
+                >
+                  <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-50 dark:bg-slate-800 border-2 border-amber-100 dark:border-slate-700 text-4xl">
+                        {lesson.iconEmoji}
                       </div>
-
-                      <div className="space-y-1">
-                        <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                          {lesson.englishTitle}
-                        </p>
-                        <h3 className="text-xl font-black text-slate-900 dark:text-white leading-snug">
-                          {lesson.title}
-                        </h3>
-                        <div className="flex items-center gap-3 pt-1 text-xs font-bold text-slate-500 dark:text-slate-400">
-                          <span>{lesson.vocabCards.length} từ (học từng từ)</span>
-                          <span>•</span>
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5" />
-                            {lesson.durationMinutes} phút
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* 3-Star Progress Row */}
-                      <div className="flex items-center justify-between rounded-2xl bg-amber-50/70 dark:bg-slate-800/80 border border-amber-100 dark:border-slate-700 px-3.5 py-2">
-                        <span className="text-xs font-extrabold text-amber-800 dark:text-amber-300">
-                          {earnedStars > 0
-                            ? `Bé đạt ${earnedStars}/3 sao`
-                            : "Chưa săn sao"}
+                      <div className="flex flex-col items-end gap-1.5">
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${stageInfo.badgeClass}`}
+                        >
+                          {stageInfo.emoji} {stageInfo.shortLabel}
                         </span>
-                        <div className="flex items-center gap-1">
-                          {[1, 2, 3].map((n) => (
-                            <Star
-                              key={n}
-                              className={`h-5 w-5 ${
-                                n <= earnedStars
-                                  ? "fill-amber-400 text-amber-500"
-                                  : "text-slate-300 dark:text-slate-600"
-                              }`}
-                            />
-                          ))}
-                        </div>
+                        {lesson.aiGenerated && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2.5 py-0.5 text-[10px] font-black text-white">
+                            <Sparkles className="h-3 w-3" />
+                            Bài học AI
+                          </span>
+                        )}
                       </div>
                     </div>
 
-                    <Link
-                      href={`/bai-hoc/${lesson.slug}`}
-                      className={`mt-5 w-full inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 px-5 py-3 text-sm font-black text-white active:translate-y-0.5 transition-all ${style.btn}`}
-                    >
-                      <span>
-                        {earnedStars > 0 ? "Ôn lại bài này" : "Vào học ngay"}
-                      </span>
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </section>
+                    <div className="space-y-1">
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                        {lesson.englishTitle}
+                      </p>
+                      <h3 className="text-xl font-black text-slate-900 dark:text-white leading-snug">
+                        {lesson.title}
+                      </h3>
+                      <div className="flex items-center gap-3 pt-1 text-xs font-bold text-slate-500 dark:text-slate-400">
+                        <span>{lesson.vocabCards.length} từ (1 hình/1 từ)</span>
+                        <span>•</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5" />
+                          {lesson.durationMinutes} phút
+                        </span>
+                      </div>
+                    </div>
 
-      {/* AI LESSON CREATOR SPOTLIGHT BANNER */}
-      <section className="rounded-3xl border-2 border-violet-200 dark:border-slate-800 bg-gradient-to-r from-violet-100/80 via-white to-sky-100/80 dark:from-violet-950/60 dark:via-slate-900 dark:to-sky-950/60 p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xs">
-        <div className="flex items-start gap-4">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-violet-500 text-3xl text-white border-b-4 border-violet-700">
-            🤖
+                    <div className="flex items-center justify-between rounded-2xl bg-amber-50/70 dark:bg-slate-800/80 border border-amber-100 dark:border-slate-700 px-3.5 py-2">
+                      <span className="text-xs font-extrabold text-amber-800 dark:text-amber-300">
+                        {earnedStars > 0
+                          ? `Bé đạt ${earnedStars}/3 sao`
+                          : "Sẵn sàng học"}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3].map((n) => (
+                          <Star
+                            key={n}
+                            className={`h-5 w-5 ${
+                              n <= earnedStars
+                                ? "fill-amber-400 text-amber-500"
+                                : "text-slate-300 dark:text-slate-600"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <Link
+                    href={`/bai-hoc/${lesson.slug}`}
+                    className={`mt-5 w-full inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 px-5 py-3 text-sm font-black text-white active:translate-y-0.5 transition-all ${style.btn}`}
+                  >
+                    <span>
+                      {earnedStars > 0 ? "Ôn lại bài này" : "Vào học ngay"}
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </article>
+              );
+            })}
           </div>
-          <div className="space-y-1">
-            <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950 px-3 py-0.5 text-xs font-black text-violet-700 dark:text-violet-300">
-              <Sparkles className="h-3.5 w-3.5" />
-              Hệ thống bài học thông minh bằng AI
-            </span>
-            <h2 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white">
-              Tạo bài học AI theo đúng cấp {currentStageMeta.shortLabel} trong 3
-              giây!
-            </h2>
-            <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
-              AI tự sinh thẻ từ tập trung 1 hình — 1 từ, có giọng đọc Tiếng Anh
-              + Tiếng Việt, truyện kể song ngữ và trò chơi săn sao phù hợp lứa
-              tuổi.
-            </p>
-          </div>
+        </section>
+      )}
+
+      {/* ==================================================================== */}
+      {/* 2B. PROGRAM GUIDE: 4-STEP KID-FRIENDLY LEARNING METHOD               */}
+      {/* ==================================================================== */}
+      <section className="space-y-6">
+        <div className="text-center max-w-2xl mx-auto space-y-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 dark:bg-sky-950 px-3.5 py-1 text-xs font-black text-sky-700 dark:text-sky-300">
+            <GraduationCap className="h-4 w-4" />
+            Phương pháp học chuẩn tâm lý trẻ nhỏ
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+            Vì sao các bé Mầm non &amp; Tiểu học thích học mỗi ngày?
+          </h2>
+          <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">
+            Mỗi bài học ngắn gọn 4–8 phút được dẫn dắt hoàn toàn bằng âm thanh
+            đáng yêu và hình ảnh sinh động.
+          </p>
         </div>
 
-        <Link
-          href="/ai-studio"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-violet-600 border-b-4 border-violet-800 px-5 py-3 text-sm font-black text-white hover:bg-violet-700 active:translate-y-0.5 transition-all"
-        >
-          <Wand2 className="h-4 w-4" />
-          Mở Xưởng Bài Học AI
-        </Link>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {[
+            {
+              step: "01",
+              emoji: "🎙️",
+              title: "Tự động cất tiếng hướng dẫn",
+              desc: "Vừa mở bài học, giọng nữ / trẻ em dịu dàng sẽ tự động chào và chỉ dẫn bé từng bước bằng tiếng Việt.",
+              color:
+                "border-amber-200 dark:border-slate-800 bg-white dark:bg-slate-900",
+            },
+            {
+              step: "02",
+              emoji: "🖼️",
+              title: "1 hình lớn — 1 từ vựng",
+              desc: "Không nhồi nhét nhiều từ trên cùng màn hình để bé tập trung tối đa, ghi nhớ nhanh và không bị nhầm lẫn.",
+              color:
+                "border-sky-200 dark:border-slate-800 bg-white dark:bg-slate-900",
+            },
+            {
+              step: "03",
+              emoji: "🎯",
+              title: "Cá thể hóa đúng độ tuổi",
+              desc: "Bé 3–5 tuổi, 6–7 tuổi hay 8–10 tuổi chỉ học đúng chương trình độ tuổi mình — không học nhảy hay quá sức.",
+              color:
+                "border-emerald-200 dark:border-slate-800 bg-white dark:bg-slate-900",
+            },
+            {
+              step: "04",
+              emoji: "⭐",
+              title: "Truyện song ngữ & Săn sao",
+              desc: "Học xong từ vựng, bé nghe kể chuyện Anh – Việt vui nhộn và chơi mini-game săn 3 sao vàng cùng AI.",
+              color:
+                "border-violet-200 dark:border-slate-800 bg-white dark:bg-slate-900",
+            },
+          ].map((item) => (
+            <div
+              key={item.step}
+              className={`rounded-3xl border-2 p-5 space-y-3 shadow-xs ${item.color}`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 dark:bg-slate-800 text-2xl">
+                  {item.emoji}
+                </span>
+                <span className="text-xs font-black text-slate-300 dark:text-slate-600">
+                  BƯỚC {item.step}
+                </span>
+              </div>
+              <h3 className="text-base font-black text-slate-900 dark:text-white">
+                {item.title}
+              </h3>
+              <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 leading-relaxed">
+                {item.desc}
+              </p>
+            </div>
+          ))}
+        </div>
       </section>
 
-      {/* LEVEL-UP TEST MODAL */}
-      {levelUpTarget && (
-        <StageLevelUpModal
-          targetStage={levelUpTarget}
-          onClose={() => setLevelUpTarget(null)}
-          onPassed={({ targetStage, estimatedLevel, score }) => {
-            recordPlacementResult({
-              estimatedLevel,
-              score,
-              totalQuestions: 5,
-            });
-            if (account) {
-              void updateProfile({ stage: targetStage });
-            }
-            setSelectedStage(targetStage);
-            setLevelUpBanner(
-              `🎉 Chúc mừng bé đã vượt qua bài kiểm tra và mở khóa chương trình ${KID_STAGE_META[targetStage].label}!`
+      {/* ==================================================================== */}
+      {/* 3. CURRICULUM OVERVIEW BY EXACT AGE GROUP (3–5, 6–7, 8–10)           */}
+      {/* ==================================================================== */}
+      <section className="space-y-6">
+        <div className="text-center max-w-2xl mx-auto space-y-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 dark:bg-amber-950 px-3.5 py-1 text-xs font-black text-amber-800 dark:text-amber-300">
+            <BookOpen className="h-4 w-4" />
+            Lộ trình tách biệt theo từng độ tuổi
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+            Bé tuổi nào — Học đúng chương trình tuổi đó
+          </h2>
+          <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">
+            Khi đăng ký tài khoản, phụ huynh chọn đúng độ tuổi của bé để hệ
+            thống tự động cá thể hóa kho bài học và bài tập AI phù hợp nhất.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {AGE_GROUPS.map((stageKey) => {
+            const meta = KID_STAGE_META[stageKey];
+            const detail = AGE_PROGRAM_HIGHLIGHTS[stageKey];
+            const count = baseLessons.filter((l) => l.stage === stageKey).length;
+            const isMyStage = isLoggedIn && account?.stage === stageKey;
+
+            return (
+              <div
+                key={stageKey}
+                className={`rounded-[2rem] border-2 p-6 space-y-4 shadow-xs flex flex-col justify-between ${
+                  detail.accent
+                } ${isMyStage ? "ring-4 ring-sky-200 dark:ring-sky-900" : ""}`}
+              >
+                <div className="space-y-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white dark:bg-slate-800 border border-amber-100 dark:border-slate-700 text-3xl shadow-xs">
+                      {meta.emoji}
+                    </span>
+                    <div className="text-right">
+                      <span
+                        className={`inline-flex rounded-full border px-3 py-0.5 text-xs font-black ${meta.badgeClass}`}
+                      >
+                        {meta.ageRange}
+                      </span>
+                      {isMyStage && (
+                        <p className="mt-1 text-[11px] font-black text-emerald-600 dark:text-emerald-400">
+                          ✓ Độ tuổi của bé
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="text-xl font-black text-slate-900 dark:text-white">
+                      {meta.label}
+                    </h3>
+                    <p className="mt-1 text-xs font-extrabold text-sky-700 dark:text-sky-400">
+                      {detail.focus}
+                    </p>
+                  </div>
+
+                  <ul className="space-y-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
+                    {detail.points.map((pt) => (
+                      <li key={pt} className="flex items-start gap-2">
+                        <Heart className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+                        <span>{pt}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs font-extrabold text-slate-500 dark:text-slate-400">
+                  <span>{count} bài học nền tảng + bài AI</span>
+                  {!isLoggedIn && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTrialAge(stageKey);
+                        document
+                          .getElementById("hoc-thu")
+                          ?.scrollIntoView({ behavior: "smooth" });
+                      }}
+                      className="text-sky-600 dark:text-sky-400 hover:underline cursor-pointer"
+                    >
+                      Học thử tuổi này →
+                    </button>
+                  )}
+                </div>
+              </div>
             );
-          }}
-        />
+          })}
+        </div>
+      </section>
+
+      {/* ==================================================================== */}
+      {/* 4. GUEST ONLY: FREE TRIAL SECTION + POST-TRIAL REGISTRATION WALL     */}
+      {/* ==================================================================== */}
+      {!isLoggedIn && (
+        <section
+          id="hoc-thu"
+          className="scroll-mt-24 rounded-[2rem] border-2 border-emerald-300 dark:border-emerald-900 bg-gradient-to-br from-emerald-50/90 via-white to-sky-50/90 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/40 p-6 sm:p-9 shadow-sm space-y-6"
+        >
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950 px-3.5 py-1 text-xs font-black text-emerald-800 dark:text-emerald-300">
+                <Gift className="h-4 w-4" />
+                Trải nghiệm miễn phí trước khi đăng ký
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                Góc học thử 1 bài miễn phí cho bé
+              </h2>
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">
+                Phụ huynh chọn độ tuổi của bé để học thử trọn vẹn 1 bài học mẫu.
+                Sau khi kết thúc bài học thử, hãy đăng ký tài khoản miễn phí để
+                mở khóa toàn bộ kho bài học &amp; tính năng AI!
+              </p>
+            </div>
+
+            {!trialCompleted && (
+              <div className="flex flex-wrap gap-2">
+                {AGE_GROUPS.map((stageKey) => {
+                  const meta = KID_STAGE_META[stageKey];
+                  const active = trialAge === stageKey;
+                  return (
+                    <button
+                      key={stageKey}
+                      type="button"
+                      onClick={() => setTrialAge(stageKey)}
+                      className={`inline-flex items-center gap-1.5 rounded-2xl border-2 px-3.5 py-2 text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                        active
+                          ? "border-emerald-500 bg-emerald-500 text-white shadow-xs"
+                          : "border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-emerald-300"
+                      }`}
+                    >
+                      <span>{meta.emoji}</span>
+                      <span>{meta.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {trialCompleted ? (
+            /* Guest already completed their free trial -> Registration Wall */
+            <div className="rounded-3xl border-2 border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 p-6 sm:p-8 text-center space-y-5 shadow-xs">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-100 dark:bg-amber-950 text-4xl">
+                🎉
+              </div>
+              <div className="space-y-2 max-w-xl mx-auto">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950 px-3 py-0.5 text-xs font-black text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Đã hoàn thành bài học thử miễn phí
+                </span>
+                <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
+                  Đăng ký tài khoản miễn phí để tiếp tục hành trình cho bé!
+                </h3>
+                <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Bé đã trải nghiệm xong bài học thử rồi! Phụ huynh chỉ cần tạo
+                  tài khoản miễn phí trong 30 giây để mở khóa{" "}
+                  <strong>toàn bộ bài học đúng độ tuổi của bé</strong>,{" "}
+                  <strong>Xưởng tạo bài học bằng AI</strong> và{" "}
+                  <strong>lưu sao vàng mỗi ngày</strong>.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+                <Link
+                  href="/auth/register"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-7 py-3.5 text-base font-black text-white hover:bg-sky-600 active:translate-y-0.5 transition-all"
+                >
+                  <UserPlus className="h-5 w-5" />
+                  <span>Đăng ký tài khoản miễn phí ngay</span>
+                </Link>
+                <Link
+                  href="/auth/login"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-6 py-3.5 text-sm font-extrabold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+                >
+                  Đã có tài khoản? Đăng nhập
+                </Link>
+              </div>
+            </div>
+          ) : (
+            /* Free Trial Card + Locked Preview of Remaining Lessons */
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              {selectedTrialLesson && (
+                <article className="lg:col-span-6 flex flex-col justify-between rounded-3xl border-2 border-emerald-400 dark:border-emerald-700 bg-white dark:bg-slate-900 p-6 shadow-md space-y-5">
+                  <div className="space-y-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-emerald-50 dark:bg-emerald-950 border-2 border-emerald-200 dark:border-emerald-800 text-4xl">
+                        {selectedTrialLesson.iconEmoji}
+                      </div>
+                      <div className="flex flex-col items-end gap-1.5">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-3 py-0.5 text-xs font-black text-white">
+                          <Gift className="h-3.5 w-3.5" />
+                          Học thử miễn phí
+                        </span>
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${KID_STAGE_META[selectedTrialLesson.stage].badgeClass}`}
+                        >
+                          {KID_STAGE_META[selectedTrialLesson.stage].emoji}{" "}
+                          {KID_STAGE_META[selectedTrialLesson.stage].label}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                        {selectedTrialLesson.englishTitle}
+                      </p>
+                      <h3 className="text-2xl font-black text-slate-900 dark:text-white">
+                        {selectedTrialLesson.title}
+                      </h3>
+                      <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
+                        🐰 {selectedTrialLesson.aiTeacherIntro}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-500 dark:text-slate-400">
+                      <span>
+                        ✓ {selectedTrialLesson.vocabCards.length} thẻ 1 hình – 1
+                        từ
+                      </span>
+                      <span>✓ Truyện kể song ngữ</span>
+                      <span>✓ Trò chơi săn sao</span>
+                    </div>
+                  </div>
+
+                  <Link
+                    href={`/bai-hoc/${selectedTrialLesson.slug}`}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-6 py-4 text-base font-black text-white hover:bg-emerald-600 active:translate-y-0.5 transition-all"
+                  >
+                    <span>🚀 Bắt đầu học thử bài này ngay</span>
+                    <ArrowRight className="h-5 w-5" />
+                  </Link>
+                </article>
+              )}
+
+              {/* Locked lessons & AI studio preview -> require registration */}
+              <div className="lg:col-span-6 flex flex-col justify-between rounded-3xl border-2 border-dashed border-amber-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 p-6 space-y-4">
+                <div className="space-y-1">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-black text-amber-700 dark:text-amber-400">
+                    <Lock className="h-3.5 w-3.5" />
+                    Mở khóa sau khi đăng ký tài khoản miễn phí
+                  </span>
+                  <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                    Toàn bộ bài học độ tuổi{" "}
+                    {KID_STAGE_META[trialAge].ageRange} &amp; Xưởng AI
+                  </h3>
+                </div>
+
+                <div className="space-y-2.5">
+                  {lockedPreviewLessonsForTrialAge.map((lesson) => (
+                    <Link
+                      key={lesson.slug}
+                      href="/auth/register"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 px-4 py-3 hover:border-sky-300 transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="text-2xl shrink-0">
+                          {lesson.iconEmoji}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-black text-slate-800 dark:text-slate-100 truncate">
+                            {lesson.title}
+                          </p>
+                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            {lesson.vocabCards.length} từ vựng •{" "}
+                            {lesson.durationMinutes} phút
+                          </p>
+                        </div>
+                      </div>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 px-2.5 py-1 text-[11px] font-black text-amber-800 dark:text-amber-300">
+                        <Lock className="h-3 w-3" />
+                        Đăng ký mở
+                      </span>
+                    </Link>
+                  ))}
+
+                  <Link
+                    href="/auth/register"
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-violet-200 dark:border-violet-900 bg-violet-50/70 dark:bg-violet-950/40 px-4 py-3 hover:border-violet-400 transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-2xl shrink-0">🤖</span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-black text-violet-900 dark:text-violet-200 truncate">
+                          Xưởng tạo bài học AI theo sở thích của bé
+                        </p>
+                        <p className="text-[11px] font-bold text-violet-700/80 dark:text-violet-300/80">
+                          Tự tạo bài học mới chuẩn độ tuổi chỉ trong 3 giây
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-violet-600 px-2.5 py-1 text-[11px] font-black text-white">
+                      <Lock className="h-3 w-3" />
+                      Thành viên
+                    </span>
+                  </Link>
+                </div>
+
+                <Link
+                  href="/auth/register"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-5 py-3 text-sm font-black text-white hover:bg-sky-600 active:translate-y-0.5 transition-all"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  <span>Đăng ký tài khoản mở khóa tất cả →</span>
+                </Link>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ==================================================================== */}
+      {/* 5. LOGGED-IN ONLY: AI LESSON CREATOR BANNER (UNLOCKED)               */}
+      {/* ==================================================================== */}
+      {isLoggedIn && account && (
+        <section className="rounded-3xl border-2 border-violet-200 dark:border-slate-800 bg-gradient-to-r from-violet-100/80 via-white to-sky-100/80 dark:from-violet-950/60 dark:via-slate-900 dark:to-sky-950/60 p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xs">
+          <div className="flex items-start gap-4">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-violet-500 text-3xl text-white border-b-4 border-violet-700">
+              🤖
+            </div>
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950 px-3 py-0.5 text-xs font-black text-violet-700 dark:text-violet-300">
+                <Sparkles className="h-3.5 w-3.5" />
+                Xưởng tạo bài học AI theo sở thích
+              </span>
+              <h2 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white">
+                Tạo thêm bài học mới riêng cho độ tuổi{" "}
+                {accountStageMeta.ageRange}!
+              </h2>
+              <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
+                Bé thích khủng long, vũ trụ hay công chúa? Cô Thỏ AI sẽ tự tạo
+                bộ thẻ 1 hình – 1 từ, giọng đọc nữ dịu dàng và trò chơi săn sao
+                chuẩn đúng độ tuổi của bé.
+              </p>
+            </div>
+          </div>
+
+          <Link
+            href="/ai-studio"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-violet-600 border-b-4 border-violet-800 px-5 py-3 text-sm font-black text-white hover:bg-violet-700 active:translate-y-0.5 transition-all"
+          >
+            <Wand2 className="h-4 w-4" />
+            Mở Xưởng Bài Học AI
+          </Link>
+        </section>
       )}
     </div>
   );

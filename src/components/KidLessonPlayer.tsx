@@ -5,10 +5,10 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
-  Award,
   BookOpen,
   CheckCircle2,
   Gamepad2,
+  Gift,
   Headphones,
   Lock,
   Pause,
@@ -16,13 +16,15 @@ import {
   RefreshCw,
   Sparkles,
   Star,
+  UserPlus,
   Volume2,
+  VolumeX,
   Wand2,
 } from "lucide-react";
-import { StageLevelUpModal } from "@/components/StageLevelUpModal";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
 import {
+  ensureVoicesLoaded,
   speakBilingual,
   speakEnglish,
   speakSequence,
@@ -30,7 +32,13 @@ import {
   stopSpeaking,
   type SpeechStep,
 } from "@/lib/speech";
-import { computeStageUnlockMap } from "@/lib/stage-progression";
+import {
+  getGuestLessonAccess,
+  markGuestTrialCompleted,
+  markGuestTrialStarted,
+  readGuestTrialState,
+  type GuestTrialState,
+} from "@/lib/trial-access";
 import { KID_STAGE_META, type KidLesson, type KidStage } from "@/types/kids";
 
 interface KidLessonPlayerProps {
@@ -39,17 +47,27 @@ interface KidLessonPlayerProps {
 }
 
 export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
-  const { account, isAuthReady, updateProfile } = useKidsAuth();
-  const { progress, isReady, recordLessonStars, recordPlacementResult } =
-    useKidsProgress();
+  const { account, isAuthReady } = useKidsAuth();
+  const { progress, isReady, recordLessonStars } = useKidsProgress();
 
   const lesson: KidLesson | null =
     staticLesson ??
     (isReady ? progress.aiLessons.find((l) => l.slug === slug) ?? null : null);
 
   const [step, setStep] = useState<"cards" | "story" | "game">("cards");
-  const [speechRate, setSpeechRate] = useState<0.74 | 0.92>(0.74);
+  const [speechRate, setSpeechRate] = useState<0.74 | 0.9>(0.74);
+  const [autoGuideEnabled, setAutoGuideEnabled] = useState(true);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+
+  // Guest trial tracking (1 free trial lesson, then must register)
+  const [guestTrial, setGuestTrial] = useState<GuestTrialState>({
+    startedSlug: null,
+    completedSlug: null,
+    completedAt: null,
+  });
+  const [trialStateLoaded, setTrialStateLoaded] = useState(false);
+  const [trialSessionActive, setTrialSessionActive] = useState(false);
 
   // Single-focus vocab carousel (1 word + 1 big illustration per frame!)
   const [vocabIndex, setVocabIndex] = useState(0);
@@ -60,6 +78,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
   const [activeStoryIndex, setActiveStoryIndex] = useState(-1);
   const [storyBilingual, setStoryBilingual] = useState(true);
   const storySessionRef = useRef(0);
+  const welcomedLessonRef = useRef<string | null>(null);
 
   // Game quiz state
   const [quizIndex, setQuizIndex] = useState(0);
@@ -68,22 +87,10 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
   const [gameFinished, setGameFinished] = useState(false);
   const [earnedStars, setEarnedStars] = useState(0);
 
-  // Level-up modal when attempting a locked higher-stage lesson
-  const [levelUpStage, setLevelUpStage] = useState<Exclude<
-    KidStage,
-    "preschool"
-  > | null>(null);
-
-  const accountStage: KidStage = account?.stage ?? "preschool";
-  const unlockMap = useMemo(
-    () =>
-      computeStageUnlockMap({
-        accountStage,
-        progress,
-        accountEstimatedLevel: account?.estimatedLevel,
-      }),
-    [account?.estimatedLevel, accountStage, progress]
-  );
+  useEffect(() => {
+    setGuestTrial(readGuestTrialState());
+    setTrialStateLoaded(true);
+  }, []);
 
   const stopAllAudio = useCallback(() => {
     storySessionRef.current += 1;
@@ -100,19 +107,199 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     };
   }, []);
 
-  // Auto-read Vietnamese question prompt in Quiz mode so pre-reading kids understand immediately
+  const isLoggedIn = isAuthReady && Boolean(account);
+  const isAdmin = account?.role === "admin";
+  const accountStage: KidStage = account?.stage ?? "preschool";
+
+  // Check access status for both Guests and Logged-in Kids
+  const accessCheck = useMemo(() => {
+    if (!lesson || !isAuthReady || !isReady || !trialStateLoaded) {
+      return { status: "loading" as const };
+    }
+
+    // 1. Guest access: ONLY 1 designated free trial lesson before registration
+    if (!account) {
+      // Keep active trial session open through completion screen so kid sees their stars & registration CTA
+      if (trialSessionActive) {
+        return { status: "allowed" as const, isTrial: true };
+      }
+      const trialGate = getGuestLessonAccess(lesson.slug, guestTrial);
+      if (!trialGate.allowed) {
+        return {
+          status: "guest_locked" as const,
+          reason: trialGate.reason,
+        };
+      }
+      return { status: "allowed" as const, isTrial: true };
+    }
+
+    // 2. Logged-in learner: STRICT age-group isolation (no jumping to other ages!)
+    if (!isAdmin && lesson.stage !== accountStage) {
+      return { status: "wrong_age" as const };
+    }
+
+    return { status: "allowed" as const, isTrial: false };
+  }, [
+    account,
+    accountStage,
+    guestTrial,
+    isAdmin,
+    isAuthReady,
+    isReady,
+    lesson,
+    trialSessionActive,
+    trialStateLoaded,
+  ]);
+
+  // Mark guest trial session active as soon as guest enters their allowed trial lesson
+  useEffect(() => {
+    if (
+      lesson &&
+      accessCheck.status === "allowed" &&
+      accessCheck.isTrial &&
+      !trialSessionActive
+    ) {
+      setTrialSessionActive(true);
+      const updated = markGuestTrialStarted(lesson.slug);
+      setGuestTrial(updated);
+    }
+  }, [accessCheck, lesson, trialSessionActive]);
+
+  // Helper to speak the welcome + first word guidance automatically
+  const playWelcomeGuidance = useCallback(
+    (targetLesson: KidLesson) => {
+      const firstCard = targetLesson.vocabCards[0];
+      const childGreeting = account?.childName
+        ? `Chào bé ${account.childName}!`
+        : "Chào bé yêu!";
+      const steps: SpeechStep[] = [
+        {
+          lang: "vi",
+          text: `${childGreeting} Chào mừng bé đến với bài học ${targetLesson.title}. ${targetLesson.aiTeacherIntro}`,
+        },
+      ];
+
+      if (firstCard) {
+        steps.push({
+          lang: "vi",
+          text: "Bé hãy nhìn vào bức tranh thật to trên màn hình và lắng nghe từ đầu tiên nhé!",
+        });
+        steps.push({
+          lang: "en",
+          text: firstCard.word,
+          rate: speechRate,
+        });
+        steps.push({
+          lang: "vi",
+          text: `Nghĩa là ${firstCard.meaningVi}. Bé hãy đọc theo cô nào!`,
+        });
+      }
+
+      speakSequence(steps, {
+        onStepStart: (idx) => {
+          setAutoplayBlocked(false);
+          setSpeakingId(idx === 0 ? "intro" : firstCard ? `bi-${firstCard.id}` : "intro");
+        },
+        onComplete: () => {
+          setSpeakingId(null);
+        },
+        onError: () => {
+          setSpeakingId(null);
+        },
+        onBlocked: () => {
+          setSpeakingId(null);
+          setAutoplayBlocked(true);
+        },
+      });
+    },
+    [account?.childName, speechRate]
+  );
+
+  // AUTO-PLAY VOICE GUIDANCE IMMEDIATELY UPON ENTERING LESSON
+  useEffect(() => {
+    if (!lesson || accessCheck.status !== "allowed" || !autoGuideEnabled) return;
+    if (welcomedLessonRef.current === lesson.slug) return;
+    welcomedLessonRef.current = lesson.slug;
+
+    let cancelled = false;
+    const startTimer = setTimeout(() => {
+      void ensureVoicesLoaded(500).then(() => {
+        if (cancelled) return;
+        playWelcomeGuidance(lesson);
+      });
+    }, 320);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(startTimer);
+    };
+  }, [accessCheck.status, autoGuideEnabled, lesson, playWelcomeGuidance]);
+
+  // If browser blocked autoplay on cold load, unlock automatically on the first tap anywhere
+  useEffect(() => {
+    if (!autoplayBlocked || !lesson || accessCheck.status !== "allowed") return;
+    const unlockOnce = () => {
+      setAutoplayBlocked(false);
+      playWelcomeGuidance(lesson);
+    };
+    window.addEventListener("pointerdown", unlockOnce, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlockOnce);
+    };
+  }, [accessCheck.status, autoplayBlocked, lesson, playWelcomeGuidance]);
+
+  // Auto-read gentle Vietnamese explanation if learner lands on a wrong-age lesson
+  useEffect(() => {
+    if (!lesson || accessCheck.status !== "wrong_age") return;
+    const lessonAge = KID_STAGE_META[lesson.stage].ageRange;
+    const myAge = KID_STAGE_META[accountStage].ageRange;
+    const timer = setTimeout(() => {
+      void ensureVoicesLoaded(400).then(() => {
+        speakVietnamese(
+          `Bài học này dành riêng cho các bạn ${lessonAge}. Bé đang học chương trình độ tuổi ${myAge}, mình cùng quay về học đúng các bài phù hợp với tuổi của bé nhé!`
+        );
+      });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [accessCheck.status, accountStage, lesson]);
+
+  // Auto-read Vietnamese question prompt + English audio word in Quiz mode
   const currentQuiz = lesson?.quiz[quizIndex] ?? null;
   useEffect(() => {
-    if (step !== "game" || gameFinished || !currentQuiz) return;
+    if (
+      accessCheck.status !== "allowed" ||
+      !autoGuideEnabled ||
+      step !== "game" ||
+      gameFinished ||
+      !currentQuiz
+    ) {
+      return;
+    }
     const timer = setTimeout(() => {
-      speakVietnamese(currentQuiz.promptVi);
-    }, 300);
+      const steps: SpeechStep[] = [{ lang: "vi", text: currentQuiz.promptVi }];
+      if (currentQuiz.audioText) {
+        steps.push({
+          lang: "en",
+          text: currentQuiz.audioText,
+          rate: speechRate,
+        });
+      }
+      speakSequence(steps);
+    }, 320);
     return () => {
       clearTimeout(timer);
     };
-  }, [step, quizIndex, gameFinished, currentQuiz]);
+  }, [
+    accessCheck.status,
+    autoGuideEnabled,
+    currentQuiz,
+    gameFinished,
+    quizIndex,
+    speechRate,
+    step,
+  ]);
 
-  // Focused quiz options: for preschool keep max 3 large clear options to avoid visual overload
+  // Focused quiz options: for preschool (3–5) keep max 3 large clear options to avoid visual overload
   const focusedQuizOptions = useMemo(() => {
     if (!currentQuiz || !lesson) return [];
     if (lesson.stage !== "preschool" || currentQuiz.options.length <= 3) {
@@ -124,7 +311,9 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     const others = currentQuiz.options
       .filter((o) => o.label !== currentQuiz.correctLabel)
       .slice(0, 2);
-    return correct ? [others[0], correct, others[1]].filter(Boolean) : currentQuiz.options.slice(0, 3);
+    return correct
+      ? [others[0], correct, others[1]].filter(Boolean)
+      : currentQuiz.options.slice(0, 3);
   }, [currentQuiz, lesson]);
 
   if (!lesson) {
@@ -143,8 +332,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
           Không tìm thấy bài học này rồi!
         </h1>
         <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">
-          Bé hãy quay về trang chủ chọn bài học đúng độ tuổi hoặc nhờ Cô Thỏ AI
-          tạo bài mới nhé.
+          Bé hãy quay về trang chủ chọn bài học đúng độ tuổi nhé.
         </p>
         <div className="flex justify-center gap-3 pt-2">
           <Link
@@ -153,55 +341,123 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
           >
             Về trang chủ
           </Link>
-          <Link
-            href="/ai-studio"
-            className="rounded-2xl bg-violet-500 border-b-4 border-violet-700 px-5 py-2.5 text-sm font-black text-white"
-          >
-            Tạo bài AI ✨
-          </Link>
         </div>
       </div>
     );
   }
 
-  const stageMeta = KID_STAGE_META[lesson.stage];
-  const stageGate = unlockMap[lesson.stage];
+  if (accessCheck.status === "loading") {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center text-slate-500 font-bold">
+        Đang chuẩn bị bài học cho bé...
+      </div>
+    );
+  }
 
-  // Stage Gate: block jumping into locked higher-stage lessons before completing current stage or passing Level-Up test
-  if (isReady && isAuthReady && !stageGate.unlocked) {
-    const prereqMeta = stageGate.prerequisiteStage
-      ? KID_STAGE_META[stageGate.prerequisiteStage]
-      : null;
-    const lockedSpeech = `Bài học này thuộc cấp ${stageMeta.label}. Bé hãy hoàn thành hết các bài ở cấp ${
-      prereqMeta?.label ?? "hiện tại"
-    } hoặc vượt qua bài kiểm tra lên cấp để mở khóa nhé!`;
+  const stageMeta = KID_STAGE_META[lesson.stage];
+
+  // ====================================================================
+  // GATE 1: GUEST REGISTRATION REQUIRED (AFTER TRIAL OR NON-TRIAL LESSON)
+  // ====================================================================
+  if (accessCheck.status === "guest_locked") {
+    const isAfterTrial = accessCheck.reason === "trial_finished";
+    return (
+      <div className="mx-auto max-w-xl px-4 py-12">
+        <div className="rounded-[2rem] border-2 border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 p-7 sm:p-9 text-center shadow-sm space-y-5">
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400">
+            <Lock className="h-10 w-10" />
+          </div>
+
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 px-3 py-0.5 text-xs font-black text-amber-800 dark:text-amber-300">
+              {isAfterTrial
+                ? "🎉 Đã hoàn thành bài học thử miễn phí"
+                : "🔒 Nội dung dành cho thành viên"}
+            </span>
+            <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+              {isAfterTrial
+                ? "Đăng ký tài khoản để tiếp tục học cùng bé!"
+                : "Đăng ký tài khoản để mở khóa bài học này!"}
+            </h1>
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+              {isAfterTrial
+                ? "Bé vừa hoàn thành phần học thử miễn phí rồi! Phụ huynh hãy đăng ký tài khoản miễn phí để mở toàn bộ kho bài học theo đúng độ tuổi của bé, Xưởng tạo bài học AI và lưu tiến độ sao vàng."
+                : "Bài học này nằm trong kho bài học chính thức dành cho thành viên. Phụ huynh có thể đăng ký miễn phí trong 30 giây hoặc quay lại Góc học thử trên trang chủ để trải nghiệm trước 1 bài mẫu!"}
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <Link
+              href={`/auth/register?next=${encodeURIComponent(`/bai-hoc/${lesson.slug}`)}`}
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-5 py-3.5 text-sm font-black text-white hover:bg-sky-600"
+            >
+              <UserPlus className="h-4 w-4" />
+              Đăng ký miễn phí ngay
+            </Link>
+            <Link
+              href={`/auth/login?next=${encodeURIComponent(`/bai-hoc/${lesson.slug}`)}`}
+              className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 dark:border-slate-700 px-5 py-3.5 text-sm font-extrabold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+            >
+              Đã có tài khoản? Đăng nhập
+            </Link>
+          </div>
+
+          {!isAfterTrial && (
+            <div className="pt-1">
+              <Link
+                href="/#hoc-thu"
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-400 hover:underline"
+              >
+                <Gift className="h-3.5 w-3.5" />
+                Quay lại Góc học thử 1 bài miễn phí trên trang chủ
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ====================================================================
+  // GATE 2: STRICT AGE-GROUP LOCK (NO CROSS-AGE ACCESS!)
+  // ====================================================================
+  if (accessCheck.status === "wrong_age") {
+    const myAgeMeta = KID_STAGE_META[accountStage];
+    const wrongAgeSpeech = `Bài học này dành riêng cho các bạn độ tuổi ${stageMeta.ageRange}. Bé ${
+      account?.childName ?? ""
+    } đang học chương trình độ tuổi ${
+      myAgeMeta.ageRange
+    }. Mình cùng quay về học đúng các bài phù hợp với tuổi của bé nhé!`;
 
     return (
       <div className="mx-auto max-w-xl px-4 py-12">
-        <div className="rounded-[2rem] border-2 border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-7 sm:p-9 text-center shadow-sm space-y-5">
-          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400">
-            <Lock className="h-10 w-10" />
+        <div className="rounded-[2rem] border-2 border-sky-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-7 sm:p-9 text-center shadow-sm space-y-5">
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-sky-100 dark:bg-sky-950 text-4xl">
+            {myAgeMeta.emoji}
           </div>
 
           <div className="space-y-2">
             <span
               className={`inline-flex rounded-full border px-3 py-0.5 text-xs font-extrabold ${stageMeta.badgeClass}`}
             >
-              🔒 {stageMeta.emoji} {stageMeta.label} đang khóa
+              🎯 Bài học riêng của độ tuổi {stageMeta.ageRange}
             </span>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white">
-              Bé cần mở khóa cấp {stageMeta.shortLabel} trước nhé!
+              Bé tuổi nào — Học đúng bài tuổi đó nhé!
             </h1>
             <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
-              {stageGate.reason}. Như vậy bé sẽ học vững từng bước mà không bị
-              quá sức!
+              Bài <strong>&ldquo;{lesson.title}&rdquo;</strong> được thiết kế
+              riêng cho độ tuổi <strong>{stageMeta.ageRange}</strong>. Tài khoản
+              của bé <strong>{account?.childName}</strong> đang học chương trình{" "}
+              <strong>{myAgeMeta.label}</strong> — hãy tập trung học đúng độ
+              tuổi của mình để đạt hiệu quả tốt nhất nhé!
             </p>
           </div>
 
           <div>
             <button
               type="button"
-              onClick={() => speakVietnamese(lockedSpeech)}
+              onClick={() => speakVietnamese(wrongAgeSpeech)}
               className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-amber-200 bg-amber-50 px-4 py-2 text-xs font-black text-amber-800 hover:bg-amber-100 cursor-pointer"
             >
               <Volume2 className="h-4 w-4" />
@@ -209,55 +465,39 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
             </button>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+          <div className="pt-2">
             <Link
               href="/"
-              className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-5 py-3 text-sm font-black text-white hover:bg-sky-600"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-6 py-3.5 text-sm sm:text-base font-black text-white hover:bg-emerald-600"
             >
               <ArrowLeft className="h-4 w-4" />
-              Học tiếp cấp hiện tại
+              Quay về kho bài học {myAgeMeta.shortLabel} của bé
             </Link>
-            {lesson.stage !== "preschool" && (
-              <button
-                type="button"
-                onClick={() =>
-                  setLevelUpStage(lesson.stage as Exclude<KidStage, "preschool">)
-                }
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-5 py-3 text-sm font-black text-white hover:bg-emerald-600 cursor-pointer"
-              >
-                <Award className="h-4 w-4" />
-                Làm bài kiểm tra vượt cấp
-              </button>
-            )}
           </div>
-        </div>
 
-        {levelUpStage && (
-          <StageLevelUpModal
-            targetStage={levelUpStage}
-            onClose={() => setLevelUpStage(null)}
-            onPassed={({ targetStage, estimatedLevel, score }) => {
-              recordPlacementResult({
-                estimatedLevel,
-                score,
-                totalQuestions: 5,
-              });
-              if (account) {
-                void updateProfile({ stage: targetStage });
-              }
-            }}
-          />
-        )}
+          <p className="text-[11px] font-bold text-slate-400">
+            Phụ huynh cần cập nhật lại độ tuổi của bé? Hãy điều chỉnh trong mục{" "}
+            <Link
+              href="/ho-so"
+              className="text-sky-600 dark:text-sky-400 underline"
+            >
+              Góc của bé
+            </Link>
+            .
+          </p>
+        </div>
       </div>
     );
   }
 
+  const isGuestTrialMode = accessCheck.isTrial;
   const currentCard =
     lesson.vocabCards[vocabIndex] ?? lesson.vocabCards[0] ?? null;
 
   const handleSpeakEn = (text: string, id: string, customRate?: number) => {
     storySessionRef.current += 1;
     setIsStoryPlaying(false);
+    setAutoplayBlocked(false);
     speakEnglish(text, {
       rate: customRate ?? speechRate,
       onStart: () => setSpeakingId(id),
@@ -269,6 +509,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
   const handleSpeakVi = (text: string, id: string) => {
     storySessionRef.current += 1;
     setIsStoryPlaying(false);
+    setAutoplayBlocked(false);
     speakVietnamese(text, {
       onStart: () => setSpeakingId(id),
       onEnd: () => setSpeakingId((prev) => (prev === id ? null : prev)),
@@ -279,6 +520,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
   const handleSpeakBilingual = (en: string, vi: string, id: string) => {
     storySessionRef.current += 1;
     setIsStoryPlaying(false);
+    setAutoplayBlocked(false);
     speakBilingual(en, vi, {
       enRate: speechRate,
       onStart: () => setSpeakingId(id),
@@ -291,7 +533,39 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     stopAllAudio();
     const bounded = Math.max(0, Math.min(lesson.vocabCards.length - 1, nextIdx));
     setVocabIndex(bounded);
-    setVisitedVocab((prev) => (prev.includes(bounded) ? prev : [...prev, bounded]));
+    setVisitedVocab((prev) =>
+      prev.includes(bounded) ? prev : [...prev, bounded]
+    );
+
+    // Auto-read the newly focused word so young kids hear it immediately
+    const targetCard = lesson.vocabCards[bounded];
+    if (autoGuideEnabled && targetCard) {
+      setTimeout(() => {
+        speakSequence(
+          [
+            { lang: "en", text: targetCard.word, rate: speechRate },
+            { lang: "vi", text: targetCard.meaningVi },
+          ],
+          {
+            onStepStart: () => setSpeakingId(`bi-${targetCard.id}`),
+            onComplete: () => setSpeakingId(null),
+            onError: () => setSpeakingId(null),
+          }
+        );
+      }, 140);
+    }
+  };
+
+  const switchStep = (nextStep: "cards" | "story" | "game") => {
+    stopAllAudio();
+    setStep(nextStep);
+    if (autoGuideEnabled && nextStep === "story") {
+      setTimeout(() => {
+        speakVietnamese(
+          "Bây giờ chúng mình cùng nghe câu chuyện song ngữ thật vui nhé! Bé hãy bấm nút Nghe kể chuyện để bắt đầu nào."
+        );
+      }, 220);
+    }
   };
 
   const playStoryFrom = (startIdx: number) => {
@@ -339,7 +613,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     if (isCorrect) {
       setCorrectCount((prev) => prev + 1);
       speakBilingual(currentQuiz.correctLabel, currentQuiz.praiseVi, {
-        enRate: 0.85,
+        enRate: 0.84,
       });
     } else {
       speakVietnamese(
@@ -364,9 +638,17 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
         score,
         isReview: alreadyCompleted,
       });
+
+      if (isGuestTrialMode) {
+        const doneState = markGuestTrialCompleted(lesson.slug);
+        setGuestTrial(doneState);
+      }
+
       setGameFinished(true);
       speakVietnamese(
-        `Hoan hô! Bé giành được ${stars} trên 3 sao vàng. Bé thật là xuất sắc!`
+        isGuestTrialMode
+          ? `Hoan hô! Bé đã hoàn thành bài học thử miễn phí và giành được ${stars} trên 3 sao vàng! Ba mẹ hãy đăng ký tài khoản miễn phí để mở khóa toàn bộ các bài học hay tiếp theo cho bé nhé!`
+          : `Hoan hô! Bé giành được ${stars} trên 3 sao vàng. Bé thật là xuất sắc!`
       );
     }
   };
@@ -381,43 +663,82 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
 
   return (
     <div className="mx-auto max-w-3xl px-4 sm:px-6 py-6 sm:py-9 space-y-6">
-      {/* Top Back Bar & Speed Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Top Back Bar + Auto-Guide Toggle + Speed Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <Link
           href="/"
           onClick={stopAllAudio}
-          className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2 text-sm font-extrabold text-slate-700 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-slate-800"
+          className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-slate-700 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-slate-800"
         >
           <ArrowLeft className="h-4 w-4" />
-          Về lộ trình của bé
+          {isLoggedIn ? "Về bài học của bé" : "Về trang chủ"}
         </Link>
 
-        {/* Speed Selector: Turtle Slow vs Bunny Normal */}
-        <div className="inline-flex items-center gap-1 rounded-2xl border-2 border-sky-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Auto Voice Guide Toggle */}
           <button
             type="button"
-            onClick={() => setSpeechRate(0.74)}
-            className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
-              speechRate === 0.74
-                ? "bg-emerald-500 text-white"
-                : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+            onClick={() => {
+              const next = !autoGuideEnabled;
+              setAutoGuideEnabled(next);
+              if (!next) stopAllAudio();
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-2xl border-2 px-3 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
+              autoGuideEnabled
+                ? "border-amber-300 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300"
+                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500"
             }`}
           >
-            🐢 Đọc chậm
+            {autoGuideEnabled ? (
+              <Volume2 className="h-3.5 w-3.5" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5" />
+            )}
+            <span>{autoGuideEnabled ? "Tự hướng dẫn: BẬT" : "Tự hướng dẫn: TẮT"}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setSpeechRate(0.92)}
-            className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition-colors cursor-pointer ${
-              speechRate === 0.92
-                ? "bg-sky-500 text-white"
-                : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-            }`}
-          >
-            🐇 Đọc thường
-          </button>
+
+          {/* Speed Selector: Turtle Slow vs Bunny Normal */}
+          <div className="inline-flex items-center gap-1 rounded-2xl border-2 border-sky-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
+            <button
+              type="button"
+              onClick={() => setSpeechRate(0.74)}
+              className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition-colors cursor-pointer ${
+                speechRate === 0.74
+                  ? "bg-emerald-500 text-white"
+                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              🐢 Chậm
+            </button>
+            <button
+              type="button"
+              onClick={() => setSpeechRate(0.9)}
+              className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition-colors cursor-pointer ${
+                speechRate === 0.9
+                  ? "bg-sky-500 text-white"
+                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              }`}
+            >
+              🐇 Vừa
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* Autoplay Fallback Banner (Only shown if mobile browser paused initial auto-speech) */}
+      {autoplayBlocked && (
+        <button
+          type="button"
+          onClick={() => {
+            setAutoplayBlocked(false);
+            playWelcomeGuidance(lesson);
+          }}
+          className="w-full flex items-center justify-center gap-2.5 rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-amber-100 via-orange-50 to-amber-100 dark:from-amber-950 dark:to-orange-950 px-4 py-3 text-sm font-black text-amber-900 dark:text-amber-200 shadow-xs animate-pulse cursor-pointer"
+        >
+          <Volume2 className="h-5 w-5 text-orange-600 shrink-0" />
+          <span>🐰 Chạm vào đây để Cô Thỏ cất tiếng hướng dẫn bé học nhé!</span>
+        </button>
+      )}
 
       {/* Compact Lesson Header + Vietnamese Voice Intro */}
       <header className="rounded-[2rem] border-2 border-amber-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xs space-y-4">
@@ -432,10 +753,16 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
               >
                 {stageMeta.emoji} {stageMeta.label}
               </span>
+              {isGuestTrialMode && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-3 py-0.5 text-xs font-black text-white">
+                  <Gift className="h-3 w-3" />
+                  Bài học thử miễn phí
+                </span>
+              )}
               {lesson.aiGenerated && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-3 py-0.5 text-xs font-black text-white">
                   <Sparkles className="h-3 w-3" />
-                  Tạo bởi {lesson.aiSource === "gemini" ? "Gemini AI" : "Cô Thỏ AI"}
+                  Bài học AI
                 </span>
               )}
             </div>
@@ -448,7 +775,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
               </p>
               <button
                 type="button"
-                onClick={() => handleSpeakVi(lesson.aiTeacherIntro, "intro")}
+                onClick={() => playWelcomeGuidance(lesson)}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition-colors cursor-pointer ${
                   speakingId === "intro"
                     ? "border-amber-500 bg-amber-500 text-white"
@@ -456,7 +783,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                 }`}
               >
                 <Volume2 className="h-3.5 w-3.5" />
-                🇻🇳 Nghe cô nói
+                🇻🇳 Nghe hướng dẫn
               </button>
             </div>
           </div>
@@ -466,10 +793,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
         <div className="grid grid-cols-3 gap-2 pt-1">
           <button
             type="button"
-            onClick={() => {
-              stopAllAudio();
-              setStep("cards");
-            }}
+            onClick={() => switchStep("cards")}
             className={`inline-flex items-center justify-center gap-1.5 rounded-2xl border-2 py-3 px-2 text-xs sm:text-sm font-black transition-all cursor-pointer ${
               step === "cards"
                 ? "bg-sky-500 border-sky-600 text-white shadow-xs"
@@ -482,10 +806,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
 
           <button
             type="button"
-            onClick={() => {
-              stopAllAudio();
-              setStep("story");
-            }}
+            onClick={() => switchStep("story")}
             className={`inline-flex items-center justify-center gap-1.5 rounded-2xl border-2 py-3 px-2 text-xs sm:text-sm font-black transition-all cursor-pointer ${
               step === "story"
                 ? "bg-orange-500 border-orange-600 text-white shadow-xs"
@@ -498,10 +819,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
 
           <button
             type="button"
-            onClick={() => {
-              stopAllAudio();
-              setStep("game");
-            }}
+            onClick={() => switchStep("game")}
             className={`inline-flex items-center justify-center gap-1.5 rounded-2xl border-2 py-3 px-2 text-xs sm:text-sm font-black transition-all cursor-pointer ${
               step === "game"
                 ? "bg-emerald-500 border-emerald-600 text-white shadow-xs"
@@ -568,7 +886,6 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                   : "hover:ring-4 hover:ring-amber-200"
               }`}
             >
-              {/* Soft decorative storybook sky accents */}
               <span className="pointer-events-none absolute top-4 left-6 text-2xl opacity-35">
                 ☁️
               </span>
@@ -676,7 +993,10 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                 <button
                   type="button"
                   onClick={() =>
-                    handleSpeakEn(currentCard.exampleEn, `ex-en-${currentCard.id}`)
+                    handleSpeakEn(
+                      currentCard.exampleEn,
+                      `ex-en-${currentCard.id}`
+                    )
                   }
                   className="inline-flex items-center gap-1 rounded-xl bg-sky-100 dark:bg-sky-950 px-3 py-2 text-xs font-black text-sky-800 dark:text-sky-300 hover:bg-sky-200 cursor-pointer"
                 >
@@ -686,7 +1006,10 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                 <button
                   type="button"
                   onClick={() =>
-                    handleSpeakVi(currentCard.exampleVi, `ex-vi-${currentCard.id}`)
+                    handleSpeakVi(
+                      currentCard.exampleVi,
+                      `ex-vi-${currentCard.id}`
+                    )
                   }
                   className="inline-flex items-center gap-1 rounded-xl bg-amber-100 dark:bg-amber-950 px-3 py-2 text-xs font-black text-amber-800 dark:text-amber-300 hover:bg-amber-200 cursor-pointer"
                 >
@@ -721,10 +1044,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
             ) : (
               <button
                 type="button"
-                onClick={() => {
-                  stopAllAudio();
-                  setStep("story");
-                }}
+                onClick={() => switchStep("story")}
                 className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-2xl bg-orange-500 border-b-4 border-orange-700 px-7 py-3.5 text-base font-black text-white hover:bg-orange-600 active:translate-y-0.5 cursor-pointer"
               >
                 <span>Sang Truyện kể song ngữ 📖</span>
@@ -760,7 +1080,9 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                     : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300"
                 }`}
               >
-                {storyBilingual ? "🇻🇳 Đọc kèm tiếng Việt: BẬT" : "Chỉ đọc tiếng Anh"}
+                {storyBilingual
+                  ? "🇻🇳 Đọc kèm tiếng Việt: BẬT"
+                  : "Chỉ đọc tiếng Anh"}
               </button>
 
               <button
@@ -840,10 +1162,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
           <div className="flex justify-center pt-2">
             <button
               type="button"
-              onClick={() => {
-                stopAllAudio();
-                setStep("game");
-              }}
+              onClick={() => switchStep("game")}
               className="inline-flex items-center gap-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-7 py-3.5 text-base font-black text-white hover:bg-emerald-600 active:translate-y-0.5 cursor-pointer"
             >
               <span>Chơi trò chơi săn Sao vàng! ⭐</span>
@@ -882,29 +1201,65 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={handleRestartGame}
-                  className="inline-flex items-center gap-2 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-5 py-3 text-sm font-extrabold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  Chơi lại lần nữa
-                </button>
-                <Link
-                  href="/ai-studio"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-violet-500 border-b-4 border-violet-700 px-5 py-3 text-sm font-black text-white hover:bg-violet-600"
-                >
-                  <Wand2 className="h-4 w-4" />
-                  Tạo bài học AI ✨
-                </Link>
-                <Link
-                  href="/"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-5 py-3 text-sm font-black text-white hover:bg-sky-600"
-                >
-                  Về lộ trình của bé →
-                </Link>
-              </div>
+              {isGuestTrialMode ? (
+                /* POST-TRIAL MANDATORY REGISTRATION CALL-TO-ACTION */
+                <div className="rounded-3xl border-2 border-sky-200 dark:border-sky-800 bg-gradient-to-br from-sky-50 via-white to-amber-50 dark:from-sky-950/60 dark:to-slate-900 p-6 space-y-4 max-w-lg mx-auto">
+                  <div className="space-y-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 px-3 py-0.5 text-xs font-black text-amber-800 dark:text-amber-300">
+                      <Lock className="h-3.5 w-3.5" />
+                      Kết thúc bài học thử miễn phí
+                    </span>
+                    <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                      Đăng ký tài khoản để mở khóa toàn bộ kho bài học &amp; AI!
+                    </h3>
+                    <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Phụ huynh hãy đăng ký tài khoản miễn phí để lưu sao vàng
+                      của bé, mở khóa tất cả các bài học chuẩn độ tuổi và trải
+                      nghiệm Xưởng tạo bài học AI nhé!
+                    </p>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+                    <Link
+                      href="/auth/register"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-6 py-3.5 text-sm sm:text-base font-black text-white hover:bg-sky-600"
+                    >
+                      <UserPlus className="h-4 w-4" />
+                      Đăng ký tài khoản miễn phí
+                    </Link>
+                    <Link
+                      href="/auth/login"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-5 py-3 text-sm font-extrabold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+                    >
+                      Đăng nhập
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleRestartGame}
+                    className="inline-flex items-center gap-2 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-5 py-3 text-sm font-extrabold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    Chơi lại lần nữa
+                  </button>
+                  <Link
+                    href="/ai-studio"
+                    className="inline-flex items-center gap-2 rounded-2xl bg-violet-500 border-b-4 border-violet-700 px-5 py-3 text-sm font-black text-white hover:bg-violet-600"
+                  >
+                    <Wand2 className="h-4 w-4" />
+                    Tạo bài học AI ✨
+                  </Link>
+                  <Link
+                    href="/"
+                    className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-5 py-3 text-sm font-black text-white hover:bg-sky-600"
+                  >
+                    Về bài học của bé →
+                  </Link>
+                </div>
+              )}
             </div>
           ) : currentQuiz ? (
             <div className="space-y-6">
@@ -996,7 +1351,9 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                       } ${cls}`}
                     >
                       {opt.emoji && (
-                        <span className="text-5xl sm:text-6xl">{opt.emoji}</span>
+                        <span className="text-5xl sm:text-6xl">
+                          {opt.emoji}
+                        </span>
                       )}
                       <span className="text-lg sm:text-xl font-black">
                         {opt.label}

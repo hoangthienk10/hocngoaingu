@@ -779,6 +779,393 @@
           "praiseVi": "Hoàn hảo! Go to bed là đi ngủ sớm để mau lớn 🌙"
         }
       ]
+    },
+    {
+      "slug": "trai-cay-ngot-ngao",
+      "title": "Trái cây ngọt ngào quanh bé",
+      "englishTitle": "Sweet Yummy Fruits",
+      "stage": "preschool",
+      "topic": "Trái cây",
+      "iconEmoji": "🍓",
+      "themeColor": "rose",
+      "durationMinutes": 4,
+      "aiTeacherIntro": "Chào bé yêu 3 đến 5 tuổi! Hôm nay cô Thỏ mang đến giỏ trái cây thật thơm ngon. Bé hãy nhìn thật kỹ từng quả và đọc theo cô nhé!",
+      "vocabCards": [
+        {
+          "id": "fru-1",
+          "word": "Apple",
+          "ipa": "/ˈæp.əl/",
+          "emoji": "🍎",
+          "meaningVi": "Quả táo",
+          "exampleEn": "This is a red apple.",
+          "exampleVi": "Đây là một quả táo đỏ.",
+          "cardBg": "bg-rose-50 border-rose-200"
+        },
+        {
+          "id": "fru-2",
+          "word": "Banana",
+          "ipa": "/bəˈnɑː.nə/",
+          "emoji": "🍌",
+          "meaningVi": "Quả chuối",
+          "exampleEn": "I like yellow bananas.",
+          "exampleVi": "Bé thích quả chuối màu vàng.",
+          "cardBg": "bg-amber-50 border-amber-200"
+        },
+        {
+          "id": "fru-3",
+          "word": "Orange",
+          "ipa": "/ˈɒr.ɪndʒ/",
+          "emoji": "🍊",
+          "meaningVi": "Quả cam",
+          "exampleEn": "The orange is sweet.",
+          "exampleVi": "Quả cam thật ngọt ngào.",
+          "cardBg": "bg-orange-50 border-orange-200"
+        },
+        {
+          "id": "fru-4",
+          "word": "Watermelon",
+          "ipa": "/ˈwɔː.tə.mel.ən/",
+          "emoji": "🍉",
+          "meaningVi": "Quả dưa hấu",
+          "exampleEn": "Yummy watermelon for summer!",
+          "exampleVi": "Dưa hấu ngon tuyệt cho mùa hè!",
+          "cardBg": "bg-emerald-50 border-emerald-200"
+        },
+        {
+          "id": "fru-5",
+          "word": "Strawberry",
+          "ipa": "/ˈstrɔː.bər.i/",
+          "emoji": "🍓",
+          "meaningVi": "Quả dâu tây",
+          "exampleEn": "Look at the cute strawberry!",
+          "exampleVi": "Nhìn quả dâu tây xinh xắn kìa!",
+          "cardBg": "bg-pink-50 border-pink-200"
+        }
+      ],
+      "storyLines": [
+        {
+          "id": "st-fru-1",
+          "speaker": "Thỏ Bông",
+          "emoji": "🐰",
+          "en": "Hello! I have a red apple and a yellow banana!",
+          "vi": "Xin chào! Tớ có một quả táo đỏ và một quả chuối vàng!"
+        },
+        {
+          "id": "st-fru-2",
+          "speaker": "Gấu Mật",
+          "emoji": "🐻",
+          "en": "Yummy! I love sweet watermelon and strawberry!",
+          "vi": "Ngon quá! Tớ thích dưa hấu ngọt và dâu tây!"
+        },
+        {
+          "id": "st-fru-3",
+          "speaker": "Thỏ Bông",
+          "emoji": "🐰",
+          "en": "Let's share the orange together!",
+          "vi": "Chúng mình cùng chia sẻ quả cam nhé!"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-fru-1",
+          "mode": "listen_pick",
+          "promptVi": "Bé hãy nghe thật kỹ và chọn đúng loại quả nhé!",
+          "audioText": "Apple",
+          "options": [
+            { "label": "Apple", "emoji": "🍎" },
+            { "label": "Banana", "emoji": "🍌" },
+            { "label": "Orange", "emoji": "🍊" }
+          ],
+          "correctLabel": "Apple",
+          "praiseVi": "Giỏi quá! Apple là quả táo đỏ giòn tan 🍎"
+        },
+        {
+          "id": "q-fru-2",
+          "mode": "picture_word",
+          "promptVi": "Quả dưa hấu mát lành tiếng Anh gọi là gì nhỉ?",
+          "visualEmoji": "🍉",
+          "options": [
+            { "label": "Strawberry", "emoji": "🍓" },
+            { "label": "Watermelon", "emoji": "🍉" },
+            { "label": "Banana", "emoji": "🍌" }
+          ],
+          "correctLabel": "Watermelon",
+          "praiseVi": "Tuyệt vời! Watermelon là quả dưa hấu 🍉"
+        },
+        {
+          "id": "q-fru-3",
+          "mode": "listen_pick",
+          "promptVi": "Nghe xem cô Thỏ nhắc tới quả nào nhé!",
+          "audioText": "Banana",
+          "options": [
+            { "label": "Orange", "emoji": "🍊" },
+            { "label": "Apple", "emoji": "🍎" },
+            { "label": "Banana", "emoji": "🍌" }
+          ],
+          "correctLabel": "Banana",
+          "praiseVi": "Hoan hô! Banana là quả chuối vàng thơm ngon 🍌"
+        }
+      ]
+    },
+    {
+      "slug": "so-dem-va-hinh-khoi",
+      "title": "Hình khối & Sắc màu vui nhộn",
+      "englishTitle": "Fun Shapes Around Us",
+      "stage": "primary_1_2",
+      "topic": "Hình khối",
+      "iconEmoji": "⭐",
+      "themeColor": "amber",
+      "durationMinutes": 6,
+      "aiTeacherIntro": "Chào các bạn nhỏ 6 đến 7 tuổi! Hôm nay chúng mình cùng nhận biết các hình khối quen thuộc quanh nhà bằng tiếng Anh thật chuẩn nhé!",
+      "vocabCards": [
+        {
+          "id": "shp-1",
+          "word": "Circle",
+          "ipa": "/ˈsɜː.kəl/",
+          "emoji": "🔵",
+          "meaningVi": "Hình tròn",
+          "exampleEn": "The sun looks like a big circle.",
+          "exampleVi": "Ông mặt trời trông như một hình tròn lớn.",
+          "cardBg": "bg-sky-50 border-sky-200"
+        },
+        {
+          "id": "shp-2",
+          "word": "Square",
+          "ipa": "/skweər/",
+          "emoji": "🟧",
+          "meaningVi": "Hình vuông",
+          "exampleEn": "My window is a neat square.",
+          "exampleVi": "Ô cửa sổ của em là một hình vuông gọn gàng.",
+          "cardBg": "bg-orange-50 border-orange-200"
+        },
+        {
+          "id": "shp-3",
+          "word": "Triangle",
+          "ipa": "/ˈtraɪ.æŋ.ɡəl/",
+          "emoji": "🔺",
+          "meaningVi": "Hình tam giác",
+          "exampleEn": "A triangle has three sides.",
+          "exampleVi": "Một hình tam giác có ba cạnh.",
+          "cardBg": "bg-rose-50 border-rose-200"
+        },
+        {
+          "id": "shp-4",
+          "word": "Star",
+          "ipa": "/stɑːr/",
+          "emoji": "⭐",
+          "meaningVi": "Hình ngôi sao",
+          "exampleEn": "Look at the bright golden star!",
+          "exampleVi": "Hãy nhìn ngôi sao vàng lấp lánh kìa!",
+          "cardBg": "bg-amber-50 border-amber-200"
+        },
+        {
+          "id": "shp-5",
+          "word": "Heart",
+          "ipa": "/hɑːrt/",
+          "emoji": "❤️",
+          "meaningVi": "Hình trái tim",
+          "exampleEn": "I draw a red heart for Mom.",
+          "exampleVi": "Em vẽ một hình trái tim đỏ tặng mẹ.",
+          "cardBg": "bg-pink-50 border-pink-200"
+        }
+      ],
+      "storyLines": [
+        {
+          "id": "st-shp-1",
+          "speaker": "Bé Na",
+          "emoji": "👧",
+          "en": "I draw a big circle for the sun and a square for my house.",
+          "vi": "Tớ vẽ một hình tròn lớn làm mặt trời và hình vuông làm ngôi nhà."
+        },
+        {
+          "id": "st-shp-2",
+          "speaker": "Minh",
+          "emoji": "👦",
+          "en": "Add a red triangle on top for the roof!",
+          "vi": "Thêm một hình tam giác đỏ ở trên làm mái nhà nhé!"
+        },
+        {
+          "id": "st-shp-3",
+          "speaker": "Bé Na",
+          "emoji": "👧",
+          "en": "Great! And a shiny star and heart in the sky!",
+          "vi": "Tuyệt vời! Và một ngôi sao sáng cùng trái tim trên bầu trời!"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-shp-1",
+          "mode": "listen_pick",
+          "promptVi": "Nghe từ tiếng Anh và chọn đúng hình khối nhé!",
+          "audioText": "Triangle",
+          "options": [
+            { "label": "Circle", "emoji": "🔵" },
+            { "label": "Square", "emoji": "🟧" },
+            { "label": "Triangle", "emoji": "🔺" },
+            { "label": "Star", "emoji": "⭐" }
+          ],
+          "correctLabel": "Triangle",
+          "praiseVi": "Xuất sắc! Triangle là hình tam giác 3 cạnh 🔺"
+        },
+        {
+          "id": "q-shp-2",
+          "mode": "picture_word",
+          "promptVi": "Hình tròn tiếng Anh gọi là gì nhỉ?",
+          "visualEmoji": "🔵",
+          "options": [
+            { "label": "Circle", "emoji": "🔵" },
+            { "label": "Heart", "emoji": "❤️" },
+            { "label": "Square", "emoji": "🟧" },
+            { "label": "Star", "emoji": "⭐" }
+          ],
+          "correctLabel": "Circle",
+          "praiseVi": "Giỏi quá! Circle là hình tròn 🔵"
+        },
+        {
+          "id": "q-shp-3",
+          "mode": "fill_sentence",
+          "promptVi": "Hoàn thành câu: 'I draw a red _____ for Mom.' (Hình trái tim)",
+          "visualEmoji": "❤️",
+          "options": [
+            { "label": "Heart", "emoji": "❤️" },
+            { "label": "Square", "emoji": "🟧" },
+            { "label": "Triangle", "emoji": "🔺" },
+            { "label": "Circle", "emoji": "🔵" }
+          ],
+          "correctLabel": "Heart",
+          "praiseVi": "Chuẩn luôn! Heart là hình trái tim yêu thương ❤️"
+        }
+      ]
+    },
+    {
+      "slug": "nghe-nghiep-mo-uoc",
+      "title": "Nghề nghiệp mơ ước của em",
+      "englishTitle": "My Dream Jobs",
+      "stage": "primary_3_5",
+      "topic": "Nghề nghiệp",
+      "iconEmoji": "👩‍🚀",
+      "themeColor": "emerald",
+      "durationMinutes": 8,
+      "aiTeacherIntro": "Chào các bạn nhỏ 8 đến 10 tuổi! Lớn lên em mơ ước làm nghề gì? Hôm nay cùng khám phá 5 nghề nghiệp thú vị và mẫu câu nói về ước mơ nhé!",
+      "vocabCards": [
+        {
+          "id": "job-1",
+          "word": "Doctor",
+          "ipa": "/ˈdɒk.tər/",
+          "emoji": "👩‍⚕️",
+          "meaningVi": "Bác sĩ",
+          "exampleEn": "A doctor helps sick people feel better.",
+          "exampleVi": "Bác sĩ giúp những người bị ốm khỏe mạnh lại.",
+          "cardBg": "bg-emerald-50 border-emerald-200"
+        },
+        {
+          "id": "job-2",
+          "word": "Teacher",
+          "ipa": "/ˈtiː.tʃər/",
+          "emoji": "👩‍🏫",
+          "meaningVi": "Giáo viên",
+          "exampleEn": "My English teacher is very kind and patient.",
+          "exampleVi": "Cô giáo tiếng Anh của em rất hiền và kiên nhẫn.",
+          "cardBg": "bg-sky-50 border-sky-200"
+        },
+        {
+          "id": "job-3",
+          "word": "Astronaut",
+          "ipa": "/ˈæs.trə.nɔːt/",
+          "emoji": "👩‍🚀",
+          "meaningVi": "Phi hành gia",
+          "exampleEn": "I want to be an astronaut and explore space!",
+          "exampleVi": "Em muốn làm phi hành gia và khám phá vũ trụ!",
+          "cardBg": "bg-violet-50 border-violet-200"
+        },
+        {
+          "id": "job-4",
+          "word": "Chef",
+          "ipa": "/ʃef/",
+          "emoji": "👩‍🍳",
+          "meaningVi": "Đầu bếp",
+          "exampleEn": "The chef cooks delicious soup for everyone.",
+          "exampleVi": "Cô đầu bếp nấu món súp thật ngon cho mọi người.",
+          "cardBg": "bg-amber-50 border-amber-200"
+        },
+        {
+          "id": "job-5",
+          "word": "Firefighter",
+          "ipa": "/ˈfaɪə.faɪ.tər/",
+          "emoji": "👩‍🚒",
+          "meaningVi": "Lính cứu hỏa",
+          "exampleEn": "Firefighters are brave and keep our city safe.",
+          "exampleVi": "Các cô chú lính cứu hỏa rất dũng cảm và bảo vệ thành phố an toàn.",
+          "cardBg": "bg-rose-50 border-rose-200"
+        }
+      ],
+      "storyLines": [
+        {
+          "id": "st-job-1",
+          "speaker": "Cô giáo",
+          "emoji": "👩‍🏫",
+          "en": "What do you want to be when you grow up?",
+          "vi": "Lớn lên các em muốn làm nghề gì nào?"
+        },
+        {
+          "id": "st-job-2",
+          "speaker": "Hà Linh",
+          "emoji": "👧",
+          "en": "I want to be an astronaut or a kind doctor!",
+          "vi": "Em muốn làm phi hành gia hoặc một bác sĩ tốt bụng ạ!"
+        },
+        {
+          "id": "st-job-3",
+          "speaker": "Minh Khôi",
+          "emoji": "👦",
+          "en": "I love cooking, so I want to become a great chef!",
+          "vi": "Em thích nấu ăn nên em muốn trở thành một đầu bếp giỏi ạ!"
+        }
+      ],
+      "quiz": [
+        {
+          "id": "q-job-1",
+          "mode": "listen_pick",
+          "promptVi": "Nghe tên nghề nghiệp và chọn hình minh họa chính xác!",
+          "audioText": "Astronaut",
+          "options": [
+            { "label": "Doctor", "emoji": "👩‍⚕️" },
+            { "label": "Astronaut", "emoji": "👩‍🚀" },
+            { "label": "Chef", "emoji": "👩‍🍳" },
+            { "label": "Teacher", "emoji": "👩‍🏫" }
+          ],
+          "correctLabel": "Astronaut",
+          "praiseVi": "Xuất sắc! Astronaut là phi hành gia bay vào vũ trụ 👩‍🚀"
+        },
+        {
+          "id": "q-job-2",
+          "mode": "fill_sentence",
+          "promptVi": "Hoàn thành câu: 'A _____ helps sick people feel better.' (Bác sĩ)",
+          "visualEmoji": "👩‍⚕️",
+          "options": [
+            { "label": "Doctor", "emoji": "👩‍⚕️" },
+            { "label": "Chef", "emoji": "👩‍🍳" },
+            { "label": "Firefighter", "emoji": "👩‍🚒" },
+            { "label": "Astronaut", "emoji": "👩‍🚀" }
+          ],
+          "correctLabel": "Doctor",
+          "praiseVi": "Chính xác! Doctor là bác sĩ 👩‍⚕️"
+        },
+        {
+          "id": "q-job-3",
+          "mode": "picture_word",
+          "promptVi": "Người nấu những món ăn thật ngon tiếng Anh là gì nhỉ?",
+          "visualEmoji": "👩‍🍳",
+          "options": [
+            { "label": "Teacher", "emoji": "👩‍🏫" },
+            { "label": "Firefighter", "emoji": "👩‍🚒" },
+            { "label": "Chef", "emoji": "👩‍🍳" },
+            { "label": "Doctor", "emoji": "👩‍⚕️" }
+          ],
+          "correctLabel": "Chef",
+          "praiseVi": "Tuyệt vời! Chef là đầu bếp tài ba 👩‍🍳"
+        }
+      ]
     }
   ]
 }

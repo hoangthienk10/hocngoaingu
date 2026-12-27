@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import {
   BookOpen,
   Flame,
+  Gift,
+  Lock,
   Menu,
   Moon,
   Shield,
@@ -27,10 +29,17 @@ export function KidsHeader() {
   const { progress, isReady } = useKidsProgress();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const navItems = [
-    { href: "/", label: "Bài học vui", icon: BookOpen },
-    { href: "/ai-studio", label: "Tạo bài bằng AI", icon: Sparkles },
-  ];
+  const isLoggedIn = isAuthReady && Boolean(account);
+  const navItems = isLoggedIn
+    ? [
+        { href: "/", label: "Bài học của bé", icon: BookOpen, locked: false },
+        { href: "/ai-studio", label: "Tạo bài bằng AI", icon: Sparkles, locked: false },
+      ]
+    : [
+        { href: "/", label: "Giới thiệu", icon: BookOpen, locked: false },
+        { href: "/#hoc-thu", label: "Học thử miễn phí", icon: Gift, locked: false },
+        { href: "/ai-studio", label: "Tạo bài AI", icon: Sparkles, locked: true },
+      ];
 
   const isAdmin = isAuthReady && account?.role === "admin";
   const mascotInfo = account ? MASCOT_META[account.mascot] : MASCOT_META.bunny;
@@ -76,6 +85,9 @@ export function KidsHeader() {
                 >
                   <Icon className="h-4 w-4" />
                   <span>{item.label}</span>
+                  {item.locked && (
+                    <Lock className="h-3.5 w-3.5 text-amber-500" />
+                  )}
                 </Link>
               );
             })}
@@ -189,7 +201,10 @@ export function KidsHeader() {
                 className="flex items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-extrabold text-slate-800 dark:text-slate-100 hover:bg-amber-50 dark:hover:bg-slate-900"
               >
                 <Icon className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                {item.label}
+                <span>{item.label}</span>
+                {item.locked && (
+                  <Lock className="h-3.5 w-3.5 text-amber-500 ml-auto" />
+                )}
               </Link>
             );
           })}
