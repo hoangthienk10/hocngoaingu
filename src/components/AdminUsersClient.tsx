@@ -24,6 +24,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { AdminLessonsTab } from "@/components/AdminLessonsTab";
 import { ANNOUNCEMENTS_REFRESH_EVENT } from "@/components/FloatingAnnouncementBanner";
 import type {
   AdminUsersApiResponse,
@@ -120,7 +121,7 @@ export function AdminUsersClient({
   currentAdminId,
   currentAdminName,
 }: AdminUsersClientProps) {
-  const [activeTab, setActiveTab] = useState<"users" | "announcements">(
+  const [activeTab, setActiveTab] = useState<"users" | "announcements" | "lessons">(
     "users"
   );
 
@@ -842,7 +843,20 @@ export function AdminUsersClient({
           }`}
         >
           <Megaphone className="h-4 w-4" />
-          <span>Thông báo nổi toàn hệ thống ({activeAnnCount} đang phát)</span>
+          <span>Thông báo đầu trang ({activeAnnCount} đang phát)</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("lessons")}
+          className={`inline-flex items-center gap-2 rounded-2xl border-2 px-5 py-2.5 text-sm font-black transition-all cursor-pointer ${
+            activeTab === "lessons"
+              ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+              : "border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-slate-800"
+          }`}
+        >
+          <BookOpenCheck className="h-4 w-4" />
+          <span>Quản lý bài học (CMS)</span>
         </button>
       </div>
 
@@ -1565,6 +1579,11 @@ export function AdminUsersClient({
           </section>
         </div>
       )}
+
+      {/* ==================================================================== */}
+      {/* TAB 3: FREE LESSON CMS (SUPABASE + AI DRAFT)                         */}
+      {/* ==================================================================== */}
+      {activeTab === "lessons" && <AdminLessonsTab onFeedback={setFeedback} />}
     </div>
   );
 }

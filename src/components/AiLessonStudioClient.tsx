@@ -21,12 +21,17 @@ import { KID_STAGE_META, type KidLesson, type KidStage } from "@/types/kids";
 
 const TOPIC_SUGGESTIONS = [
   { label: "Khủng long", emoji: "🦕" },
+  { label: "Công chúa & Cổ tích", emoji: "👑" },
+  { label: "Siêu nhân & Robot", emoji: "🦸" },
+  { label: "Bóng đá & Thể thao", emoji: "⚽" },
   { label: "Vũ trụ & Các vì sao", emoji: "🚀" },
+  { label: "Rừng xanh kỳ thú", emoji: "🦁" },
+  { label: "Bãi biển mùa hè", emoji: "🏖️" },
+  { label: "Bữa tiệc Âm nhạc", emoji: "🎵" },
+  { label: "Rau củ vườn nhà", emoji: "🥕" },
   { label: "Xe cộ giao thông", emoji: "🚒" },
   { label: "Đại dương xanh", emoji: "🐳" },
-  { label: "Trái cây & Món ngon", emoji: "🍓" },
   { label: "Ngày Tết Việt Nam", emoji: "🧧" },
-  { label: "Nghề nghiệp mơ ước", emoji: "👩‍⚕️" },
 ];
 
 export function AiLessonStudioClient() {

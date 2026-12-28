@@ -21,6 +21,10 @@ import {
   VolumeX,
   Wand2,
 } from "lucide-react";
+import {
+  LetterTileSpelling,
+  VoiceRepeatButton,
+} from "@/components/KidInteractiveExtras";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
 import {
@@ -911,6 +915,22 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
               <span className="pointer-events-none absolute bottom-4 right-6 text-2xl opacity-35">
                 🌟
               </span>
+              {/* Subtle pastel storybook horizon backdrop */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 400 90"
+                className="pointer-events-none absolute bottom-0 inset-x-0 w-full h-16 opacity-35 dark:opacity-15"
+                preserveAspectRatio="none"
+              >
+                <path
+                  d="M0,65 Q100,20 200,55 T400,45 L400,90 L0,90 Z"
+                  fill="#bae6fd"
+                />
+                <path
+                  d="M0,78 Q120,42 240,72 T400,64 L400,90 L0,90 Z"
+                  fill="#bbf7d0"
+                />
+              </svg>
 
               <span
                 role="img"
@@ -1034,6 +1054,18 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                 </button>
               </div>
             </div>
+
+            {/* Free Voice Speaking Practice (all ages) + Letter-Tile Spelling (6–10 ages only) */}
+            <VoiceRepeatButton
+              word={currentCard.word}
+              speechRate={speechRate}
+            />
+            {lesson.stage !== "preschool" && (
+              <LetterTileSpelling
+                word={currentCard.word}
+                meaningVi={currentCard.meaningVi}
+              />
+            )}
           </div>
 
           {/* Big Prev / Next Card Controls */}

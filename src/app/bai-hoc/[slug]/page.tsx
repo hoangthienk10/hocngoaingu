@@ -1,5 +1,6 @@
 import { KidLessonPlayer } from "@/components/KidLessonPlayer";
 import { getBaseKidLessonBySlug } from "@/lib/kids-content";
+import { getPublishedCustomLessonBySlugRepo } from "@/lib/server/custom-lessons-store";
 
 interface KidLessonPageProps {
   params: Promise<{ slug: string }>;
@@ -7,7 +8,10 @@ interface KidLessonPageProps {
 
 export async function generateMetadata({ params }: KidLessonPageProps) {
   const { slug } = await params;
-  const lesson = getBaseKidLessonBySlug(slug);
+  const lesson =
+    getBaseKidLessonBySlug(slug) ??
+    (await getPublishedCustomLessonBySlugRepo(slug));
+
   if (!lesson) {
     return {
       title: "Bài học AI của bé — Tiếng anh cho bé",
@@ -21,7 +25,10 @@ export async function generateMetadata({ params }: KidLessonPageProps) {
 
 export default async function KidLessonPage({ params }: KidLessonPageProps) {
   const { slug } = await params;
-  const staticLesson = getBaseKidLessonBySlug(slug) ?? null;
+  const staticLesson =
+    getBaseKidLessonBySlug(slug) ??
+    (await getPublishedCustomLessonBySlugRepo(slug)) ??
+    null;
 
   return <KidLessonPlayer slug={slug} staticLesson={staticLesson} />;
 }
