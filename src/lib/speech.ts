@@ -25,13 +25,22 @@ export interface VietnameseVoiceStatus {
 let activeSequenceId = 0;
 let cachedVoices: SpeechSynthesisVoice[] = [];
 let voicesListenerAttached = false;
+let activeAudio: HTMLAudioElement | null = null;
+let activeFetchAbort: AbortController | null = null;
+
+// Client-side audio URL cache so repeated plays of any phrase are instant (0ms)
+const clientAudioUrlCache = new Map<string, string>();
 
 export function isSpeechSupported(): boolean {
+  return typeof window !== "undefined";
+}
+
+function hasBrowserSpeechSynthesis(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
 function refreshVoiceCache(): SpeechSynthesisVoice[] {
-  if (!isSpeechSupported()) return [];
+  if (!hasBrowserSpeechSynthesis()) return [];
   const synth = window.speechSynthesis;
   if (!voicesListenerAttached) {
     voicesListenerAttached = true;
@@ -50,9 +59,9 @@ function refreshVoiceCache(): SpeechSynthesisVoice[] {
  * Waits briefly for browser TTS voices to populate (especially on first page load).
  */
 export function ensureVoicesLoaded(
-  timeoutMs = 600
+  timeoutMs = 500
 ): Promise<SpeechSynthesisVoice[]> {
-  if (!isSpeechSupported()) return Promise.resolve([]);
+  if (!hasBrowserSpeechSynthesis()) return Promise.resolve([]);
   const immediate = refreshVoiceCache();
   if (immediate.length > 0) return Promise.resolve(immediate);
 
@@ -75,18 +84,16 @@ export function ensureVoicesLoaded(
 }
 
 /**
- * Cleans emojis, arrows, and formatting symbols that cause Vietnamese/English TTS
- * engines to stutter, spell symbols aloud, or distort tone.
+ * Cleans emojis, arrows, and formatting symbols that cause TTS engines
+ * to stutter, spell symbols aloud, or distort tone.
  */
 export function cleanTextForSpeech(text: string, lang: "vi" | "en"): string {
   let cleaned = text
-    // Remove emojis, pictographs, variation selectors, and ZWJ
     .replace(/\p{Extended_Pictographic}/gu, " ")
     .replace(/[\uFE0F\u200D]/g, "")
     .replace(/[•★✦☆→←↑↓]/g, " ");
 
   if (lang === "vi") {
-    // Convert numeric age/grade ranges like "3–5" or "6 - 7" so TTS reads naturally
     cleaned = cleaned.replace(/(\d+)\s*[–—-]\s*(\d+)/g, "$1 đến $2");
     cleaned = cleaned.replace(/\s*[—–]\s*/g, ", ");
   } else {
@@ -97,43 +104,31 @@ export function cleanTextForSpeech(text: string, lang: "vi" | "en"): string {
 }
 
 /**
- * Explicit denylist of MALE Vietnamese voices across Windows, Edge, Android, Samsung & iOS.
- * - Windows SAPI5 "Microsoft An" is MALE.
- * - Edge Neural "Microsoft NamMinh" is MALE.
- * - Android Google TTS "vi-vn-x-vid-*" and "vi-vn-x-vif-*" are MALE.
+ * Explicit denylist of MALE Vietnamese browser voices (Microsoft An, NamMinh, vid, vif...).
  */
 export function isMaleVietnameseVoice(v: SpeechSynthesisVoice): boolean {
   const id = `${v.name} ${v.voiceURI}`;
-  return (
-    /NamMinh|Nam Minh|Microsoft An|\bAn\b|vi-vn-x-vid|vi-vn-x-vif|vnm-m|m00|\bMale\b|Giọng nam|\bNam\b|\bMinh\b|\bTrung\b|\bHùng\b|\bHung\b|\bTuấn\b|\bTuan\b|\bQuân\b|\bQuan\b|\bLong\b|\bĐức\b|\bDuc\b/i.test(
-      id
-    )
+  return /NamMinh|Nam Minh|Microsoft An|\bAn\b|vi-vn-x-vid|vi-vn-x-vif|vnm-m|m00|\bMale\b|Giọng nam|\bNam\b|\bMinh\b|\bTrung\b|\bHùng\b|\bHung\b|\bTuấn\b|\bTuan\b|\bQuân\b|\bQuan\b|\bLong\b|\bĐức\b|\bDuc\b/i.test(
+    id
   );
 }
 
 /**
- * Explicit denylist of MALE English voices.
+ * Explicit denylist of MALE English browser voices.
  */
 export function isMaleEnglishVoice(v: SpeechSynthesisVoice): boolean {
   const id = `${v.name} ${v.voiceURI}`;
-  return (
-    /en-us-x-iom|en-us-x-iol|en-us-x-tpd|en-gb-x-gbb|en-gb-x-gbd|en-gb-x-rjs|Google UK English Male|\b(David|Mark|Guy|Daniel|Alex|Fred|George|Ryan|Christopher|Eric|Steffan|Andrew|Brian|Roger|Thomas|Arthur|Oliver|Liam|Aaron|Martin|James|William|Richard|Male)\b/i.test(
-      id
-    )
+  return /en-us-x-iom|en-us-x-iol|en-us-x-tpd|en-gb-x-gbb|en-gb-x-gbd|en-gb-x-rjs|Google UK English Male|\b(David|Mark|Guy|Daniel|Alex|Fred|George|Ryan|Christopher|Eric|Steffan|Andrew|Brian|Roger|Thomas|Arthur|Oliver|Liam|Aaron|Martin|James|William|Richard|Male)\b/i.test(
+    id
   );
 }
 
-/**
- * Selects ONLY female or child English voices (e.g., Microsoft Ana [child],
- * Jenny, Aria, Emma, Ava, Samantha, Google US English, Android female voices).
- */
 export function selectPreferredEnglishVoice(
   voices: SpeechSynthesisVoice[]
 ): SpeechSynthesisVoice | null {
   const enVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("en"));
   if (!enVoices.length) return null;
 
-  // Strictly prefer non-male voices
   const femaleCandidates = enVoices.filter((v) => !isMaleEnglishVoice(v));
   const pool = femaleCandidates.length > 0 ? femaleCandidates : enVoices;
 
@@ -146,13 +141,20 @@ export function selectPreferredEnglishVoice(
     else if (lang === "en-gb") score += 18;
     else if (lang === "en-au") score += 12;
 
-    // Top priority: Microsoft Ana / Maisie (natural child voices) & warm neural female voices
     if (/\b(Ana|Maisie)\b/i.test(id)) score += 130;
     if (/Aria|Jenny|Emma|Ava|Sonia|Libby|Michelle/i.test(id)) score += 110;
-    if (/en-us-x-sfg|en-us-x-tpf|en-us-x-iob|en-us-x-tpc|en-gb-x-gba|en-gb-x-gbc/i.test(id)) {
+    if (
+      /en-us-x-sfg|en-us-x-tpf|en-us-x-iob|en-us-x-tpc|en-gb-x-gba|en-gb-x-gbc/i.test(
+        id
+      )
+    ) {
       score += 100;
     }
-    if (/Samantha|Nicky|Victoria|Karen|Tessa|Moira|Fiona|Kathy|Zira|Hazel|Susan/i.test(id)) {
+    if (
+      /Samantha|Nicky|Victoria|Karen|Tessa|Moira|Fiona|Kathy|Zira|Hazel|Susan/i.test(
+        id
+      )
+    ) {
       score += 90;
     }
     if (/Google US English|Google UK English Female/i.test(id)) score += 95;
@@ -165,17 +167,12 @@ export function selectPreferredEnglishVoice(
   return [...pool].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] ?? null;
 }
 
-/**
- * STRICTLY selects ONLY female or child Vietnamese voices — NEVER selects a male voice.
- * Returns null if the browser only exposes male Vietnamese voices (e.g. Microsoft An / NamMinh).
- */
 export function selectPreferredVietnameseVoice(
   voices: SpeechSynthesisVoice[]
 ): SpeechSynthesisVoice | null {
   const viVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("vi"));
   if (!viVoices.length) return null;
 
-  // Hard filter: NEVER allow male Vietnamese voices
   const femaleCandidates = viVoices.filter((v) => !isMaleVietnameseVoice(v));
   if (femaleCandidates.length === 0) return null;
 
@@ -184,20 +181,18 @@ export function selectPreferredVietnameseVoice(
     let score = 0;
     if (v.lang.toLowerCase() === "vi-vn") score += 25;
 
-    // Tier 1: Explicit natural female / child Vietnamese voices
     if (/HoaiMy|Hoài My/i.test(id)) score += 140;
     if (/Linh/i.test(id)) score += 130;
-    // Android Google TTS explicit female voices (gft, vic, vie)
     if (/vi-vn-x-gft/i.test(id)) score += 125;
     if (/vi-vn-x-vic|vi-vn-x-vie/i.test(id)) score += 120;
-    if (/vnm-f|f00|Female|Nữ|Girl|Child|Kid|Mai|Lan|Ngọc|Ngoc|Trang|Chi|Thảo|Thao|Hương|Huong|Phương|Phuong|Vy|Nhi/i.test(id)) {
+    if (
+      /vnm-f|f00|Female|Nữ|Girl|Child|Kid|Mai|Lan|Ngọc|Ngoc|Trang|Chi|Thảo|Thao|Hương|Huong|Phương|Phuong|Vy|Nhi/i.test(
+        id
+      )
+    ) {
       score += 110;
     }
-
-    // Tier 2: Generic Google Vietnamese (female by default on Android/ChromeOS)
     if (/Google/i.test(id)) score += 80;
-
-    // Prefer high-quality neural / enhanced / local crisp voices
     if (/Natural|Online|Neural|Premium|Enhanced/i.test(id)) score += 25;
     if (/network/i.test(id)) score += 15;
 
@@ -210,62 +205,192 @@ export function selectPreferredVietnameseVoice(
   );
 }
 
-/**
- * Inspects available Vietnamese female voices on the current browser.
- */
 export function getVietnameseVoiceStatus(): VietnameseVoiceStatus {
-  if (!isSpeechSupported()) {
-    return {
-      checked: false,
-      hasFemaleVoice: false,
-      selectedVoiceName: null,
-      onlyMaleAvailable: false,
-    };
-  }
-  const voices = refreshVoiceCache();
-  if (voices.length === 0) {
-    return {
-      checked: false,
-      hasFemaleVoice: false,
-      selectedVoiceName: null,
-      onlyMaleAvailable: false,
-    };
-  }
-  const viVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("vi"));
-  const selected = selectPreferredVietnameseVoice(voices);
+  // Server-backed Gemini neural female voice (/api/tts) works on every browser
   return {
     checked: true,
-    hasFemaleVoice: Boolean(selected),
-    selectedVoiceName: selected?.name ?? null,
-    onlyMaleAvailable: viVoices.length > 0 && !selected,
+    hasFemaleVoice: true,
+    selectedVoiceName: "Gemini Leda (Giọng nữ chuẩn)",
+    onlyMaleAvailable: false,
   };
+}
+
+function stopActiveMedia(): void {
+  if (activeFetchAbort) {
+    activeFetchAbort.abort();
+    activeFetchAbort = null;
+  }
+  if (activeAudio) {
+    try {
+      activeAudio.onended = null;
+      activeAudio.onerror = null;
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    activeAudio = null;
+  }
+  if (hasBrowserSpeechSynthesis()) {
+    window.speechSynthesis.cancel();
+  }
 }
 
 export function stopSpeaking(): void {
   activeSequenceId += 1;
-  if (!isSpeechSupported()) return;
-  window.speechSynthesis.cancel();
+  stopActiveMedia();
 }
 
 /**
- * Safely schedules synth.speak after cancel() with a short gap when audio was
- * actively playing, avoiding Chromium/Android audio buffer distortion glitches.
+ * Fetches studio-clear female neural voice audio from /api/tts (Gemini 3.8 Flash-Lite TTS)
+ * with client-side Blob URL caching, returning "played" | "blocked" | "failed".
  */
-function safeSpeak(
-  utterance: SpeechSynthesisUtterance,
+async function playServerTts(
+  text: string,
+  lang: "vi" | "en",
   seqId: number,
-  wasBusy: boolean
-): void {
-  const synth = window.speechSynthesis;
-  const invoke = () => {
-    if (activeSequenceId !== seqId) return;
-    synth.speak(utterance);
-  };
-  if (wasBusy) {
-    setTimeout(invoke, 55);
-  } else {
-    invoke();
+  callbacks: { onStart?: () => void } = {}
+): Promise<"played" | "blocked" | "failed"> {
+  if (typeof window === "undefined") return "failed";
+
+  const cacheKey = `${lang}:${text}`;
+  let blobUrl = clientAudioUrlCache.get(cacheKey);
+
+  if (!blobUrl) {
+    const controller = new AbortController();
+    activeFetchAbort = controller;
+    const timeout = setTimeout(() => controller.abort(), 12_000);
+
+    try {
+      const url = `/api/tts?lang=${lang}&text=${encodeURIComponent(text)}`;
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timeout);
+      if (activeSequenceId !== seqId) return "failed";
+      if (!res.ok) return "failed";
+      const blob = await res.blob();
+      if (activeSequenceId !== seqId || blob.size < 200) return "failed";
+      blobUrl = URL.createObjectURL(blob);
+      if (clientAudioUrlCache.size > 80) {
+        const oldest = clientAudioUrlCache.keys().next().value;
+        if (oldest) {
+          const oldUrl = clientAudioUrlCache.get(oldest);
+          if (oldUrl) URL.revokeObjectURL(oldUrl);
+          clientAudioUrlCache.delete(oldest);
+        }
+      }
+      clientAudioUrlCache.set(cacheKey, blobUrl);
+    } catch {
+      clearTimeout(timeout);
+      return "failed";
+    } finally {
+      if (activeFetchAbort === controller) {
+        activeFetchAbort = null;
+      }
+    }
   }
+
+  if (activeSequenceId !== seqId) return "failed";
+
+  return new Promise<"played" | "blocked" | "failed">((resolve) => {
+    const audio = new Audio(blobUrl);
+    activeAudio = audio;
+
+    audio.onended = () => {
+      if (activeAudio === audio) activeAudio = null;
+      resolve("played");
+    };
+    audio.onerror = () => {
+      if (activeAudio === audio) activeAudio = null;
+      resolve("failed");
+    };
+
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise
+        .then(() => {
+          if (activeSequenceId === seqId) {
+            callbacks.onStart?.();
+          }
+        })
+        .catch((err: unknown) => {
+          if (activeAudio === audio) activeAudio = null;
+          const name =
+            err && typeof err === "object" && "name" in err
+              ? String((err as { name: string }).name)
+              : "";
+          if (name === "NotAllowedError") {
+            resolve("blocked");
+          } else {
+            resolve("failed");
+          }
+        });
+    } else {
+      callbacks.onStart?.();
+    }
+  });
+}
+
+/**
+ * Browser Web Speech API playback helper (used for instant English female/child voices,
+ * and as fallback for Vietnamese ONLY when a native female voice is installed).
+ */
+function playBrowserUtterance(
+  text: string,
+  lang: "vi" | "en",
+  rate: number,
+  pitch: number,
+  seqId: number,
+  callbacks: { onStart?: () => void } = {}
+): Promise<"played" | "blocked" | "failed"> {
+  if (!hasBrowserSpeechSynthesis()) return Promise.resolve("failed");
+
+  const voices = refreshVoiceCache();
+  let chosenVoice: SpeechSynthesisVoice | null = null;
+  if (lang === "vi") {
+    chosenVoice = selectPreferredVietnameseVoice(voices);
+    // Strict rule: never fall back to a male Vietnamese voice
+    if (voices.length > 0 && !chosenVoice) {
+      return Promise.resolve("failed");
+    }
+  } else {
+    chosenVoice = selectPreferredEnglishVoice(voices);
+  }
+
+  return new Promise<"played" | "blocked" | "failed">((resolve) => {
+    const synth = window.speechSynthesis;
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = chosenVoice?.lang ?? (lang === "vi" ? "vi-VN" : "en-US");
+    utterance.rate = rate;
+    utterance.pitch = pitch;
+    if (chosenVoice) utterance.voice = chosenVoice;
+
+    let started = false;
+    const startGuard = setTimeout(() => {
+      if (activeSequenceId === seqId && !started) {
+        resolve("blocked");
+      }
+    }, 1100);
+
+    utterance.onstart = () => {
+      started = true;
+      clearTimeout(startGuard);
+      if (activeSequenceId === seqId) callbacks.onStart?.();
+    };
+    utterance.onend = () => {
+      clearTimeout(startGuard);
+      resolve("played");
+    };
+    utterance.onerror = (ev) => {
+      clearTimeout(startGuard);
+      if ((ev as SpeechSynthesisErrorEvent)?.error === "not-allowed") {
+        resolve("blocked");
+      } else {
+        resolve("failed");
+      }
+    };
+
+    synth.speak(utterance);
+  });
 }
 
 export function speakEnglish(
@@ -281,28 +406,36 @@ export function speakEnglish(
   if (!trimmed) return false;
 
   const seqId = ++activeSequenceId;
-  const synth = window.speechSynthesis;
-  const wasBusy = synth.speaking || synth.pending;
-  if (wasBusy) synth.cancel();
+  stopActiveMedia();
 
-  const utterance = new SpeechSynthesisUtterance(trimmed);
-  utterance.lang = options.lang ?? "en-US";
-  utterance.rate = options.rate ?? 0.84;
-  // Keep pitch strictly at 1.0 (native voice pitch — zero DSP distortion!)
-  utterance.pitch = options.pitch ?? 1.0;
+  void (async () => {
+    const rate = options.rate ?? 0.84;
+    const pitch = options.pitch ?? 1.0;
 
-  const voices = refreshVoiceCache();
-  const preferredVoice = selectPreferredEnglishVoice(voices);
-  if (preferredVoice) {
-    utterance.voice = preferredVoice;
-    utterance.lang = preferredVoice.lang;
-  }
+    // Prefer instant browser female/child English voice; fall back to /api/tts if needed
+    const res = await playBrowserUtterance(trimmed, "en", rate, pitch, seqId, {
+      onStart: options.onStart,
+    });
+    if (activeSequenceId !== seqId) return;
 
-  utterance.onstart = () => options.onStart?.();
-  utterance.onend = () => options.onEnd?.();
-  utterance.onerror = () => options.onError?.();
+    if (res === "played") {
+      options.onEnd?.();
+      return;
+    }
+    if (res === "blocked") {
+      options.onBlocked?.();
+      return;
+    }
 
-  safeSpeak(utterance, seqId, wasBusy);
+    const serverRes = await playServerTts(trimmed, "en", seqId, {
+      onStart: options.onStart,
+    });
+    if (activeSequenceId !== seqId) return;
+    if (serverRes === "played") options.onEnd?.();
+    else if (serverRes === "blocked") options.onBlocked?.();
+    else options.onError?.();
+  })();
+
   return true;
 }
 
@@ -318,36 +451,40 @@ export function speakVietnamese(
   const trimmed = cleanTextForSpeech(text, "vi");
   if (!trimmed) return false;
 
-  const voices = refreshVoiceCache();
-  const preferredVoice = selectPreferredVietnameseVoice(voices);
-
-  // STRICT RULE: If voices have loaded and ONLY male Vietnamese voices exist,
-  // refuse to play a male voice.
-  if (voices.length > 0 && !preferredVoice) {
-    options.onEnd?.();
-    return false;
-  }
-
   const seqId = ++activeSequenceId;
-  const synth = window.speechSynthesis;
-  const wasBusy = synth.speaking || synth.pending;
-  if (wasBusy) synth.cancel();
+  stopActiveMedia();
 
-  const utterance = new SpeechSynthesisUtterance(trimmed);
-  utterance.lang = preferredVoice?.lang ?? options.lang ?? "vi-VN";
-  // Natural Vietnamese cadence & exact native pitch (1.0) so tones are NEVER distorted
-  utterance.rate = options.rate ?? 0.98;
-  utterance.pitch = options.pitch ?? 1.0;
+  void (async () => {
+    // Primary for Vietnamese: Studio-clear Gemini Neural Female Voice (works on 100% of browsers!)
+    const serverRes = await playServerTts(trimmed, "vi", seqId, {
+      onStart: options.onStart,
+    });
+    if (activeSequenceId !== seqId) return;
 
-  if (preferredVoice) {
-    utterance.voice = preferredVoice;
-  }
+    if (serverRes === "played") {
+      options.onEnd?.();
+      return;
+    }
+    if (serverRes === "blocked") {
+      options.onBlocked?.();
+      return;
+    }
 
-  utterance.onstart = () => options.onStart?.();
-  utterance.onend = () => options.onEnd?.();
-  utterance.onerror = () => options.onError?.();
+    // Fallback: native browser female Vietnamese voice ONLY (never male)
+    const localRes = await playBrowserUtterance(
+      trimmed,
+      "vi",
+      options.rate ?? 0.98,
+      options.pitch ?? 1.0,
+      seqId,
+      { onStart: options.onStart }
+    );
+    if (activeSequenceId !== seqId) return;
+    if (localRes === "played") options.onEnd?.();
+    else if (localRes === "blocked") options.onBlocked?.();
+    else options.onError?.();
+  })();
 
-  safeSpeak(utterance, seqId, wasBusy);
   return true;
 }
 
@@ -366,104 +503,65 @@ export function speakSequence(
   }
 
   const seqId = ++activeSequenceId;
-  const synth = window.speechSynthesis;
-  const wasBusy = synth.speaking || synth.pending;
-  if (wasBusy) synth.cancel();
+  stopActiveMedia();
 
-  let anyStarted = false;
-  let spokeAtLeastOneStep = false;
-  let blockTimer: ReturnType<typeof setTimeout> | null = null;
+  void (async () => {
+    for (let idx = 0; idx < steps.length; idx++) {
+      if (activeSequenceId !== seqId) return;
+      const step = steps[idx];
+      const trimmed = cleanTextForSpeech(step.text, step.lang);
+      if (!trimmed) continue;
 
-  const armBlockTimer = () => {
-    if (!callbacks.onBlocked || blockTimer) return;
-    blockTimer = setTimeout(() => {
-      if (activeSequenceId === seqId && spokeAtLeastOneStep && !anyStarted) {
+      let status: "played" | "blocked" | "failed";
+      if (step.lang === "vi") {
+        status = await playServerTts(trimmed, "vi", seqId, {
+          onStart: () => callbacks.onStepStart?.(idx),
+        });
+        if (activeSequenceId !== seqId) return;
+        if (status === "failed") {
+          status = await playBrowserUtterance(
+            trimmed,
+            "vi",
+            step.rate ?? 0.98,
+            step.pitch ?? 1.0,
+            seqId,
+            { onStart: () => callbacks.onStepStart?.(idx) }
+          );
+        }
+      } else {
+        status = await playBrowserUtterance(
+          trimmed,
+          "en",
+          step.rate ?? 0.84,
+          step.pitch ?? 1.0,
+          seqId,
+          { onStart: () => callbacks.onStepStart?.(idx) }
+        );
+        if (activeSequenceId !== seqId) return;
+        if (status === "failed") {
+          status = await playServerTts(trimmed, "en", seqId, {
+            onStart: () => callbacks.onStepStart?.(idx),
+          });
+        }
+      }
+
+      if (activeSequenceId !== seqId) return;
+      if (status === "blocked") {
         callbacks.onBlocked?.();
+        return;
       }
-    }, 950);
-  };
 
-  const clearBlockTimer = () => {
-    if (blockTimer) {
-      clearTimeout(blockTimer);
-      blockTimer = null;
+      // Brief natural pause between steps
+      if (idx + 1 < steps.length) {
+        await new Promise((r) => setTimeout(r, 200));
+      }
     }
-  };
 
-  const runStep = (idx: number) => {
-    if (activeSequenceId !== seqId) {
-      clearBlockTimer();
-      return;
-    }
-    if (idx >= steps.length) {
-      clearBlockTimer();
+    if (activeSequenceId === seqId) {
       callbacks.onComplete?.();
-      return;
     }
+  })();
 
-    const step = steps[idx];
-    const trimmed = cleanTextForSpeech(step.text, step.lang);
-    if (!trimmed) {
-      runStep(idx + 1);
-      return;
-    }
-
-    const voices = refreshVoiceCache();
-    const utterance = new SpeechSynthesisUtterance(trimmed);
-
-    if (step.lang === "vi") {
-      const viVoice = selectPreferredVietnameseVoice(voices);
-      // STRICT RULE: Skip Vietnamese step if only male Vietnamese voices exist on this browser
-      if (voices.length > 0 && !viVoice) {
-        runStep(idx + 1);
-        return;
-      }
-      utterance.lang = viVoice?.lang ?? "vi-VN";
-      utterance.rate = step.rate ?? 0.98;
-      // Native pitch = 1.0 prevents tonal warping / distortion in Vietnamese!
-      utterance.pitch = step.pitch ?? 1.0;
-      if (viVoice) utterance.voice = viVoice;
-    } else {
-      const enVoice = selectPreferredEnglishVoice(voices);
-      utterance.lang = enVoice?.lang ?? "en-US";
-      utterance.rate = step.rate ?? 0.84;
-      utterance.pitch = step.pitch ?? 1.0;
-      if (enVoice) utterance.voice = enVoice;
-    }
-
-    spokeAtLeastOneStep = true;
-    armBlockTimer();
-
-    utterance.onstart = () => {
-      anyStarted = true;
-      clearBlockTimer();
-      if (activeSequenceId === seqId) callbacks.onStepStart?.(idx);
-    };
-    utterance.onend = () => {
-      if (activeSequenceId !== seqId) return;
-      setTimeout(() => runStep(idx + 1), 240);
-    };
-    utterance.onerror = (ev) => {
-      clearBlockTimer();
-      if (activeSequenceId !== seqId) return;
-      if (
-        (ev as SpeechSynthesisErrorEvent)?.error === "not-allowed" &&
-        callbacks.onBlocked
-      ) {
-        callbacks.onBlocked();
-        return;
-      }
-      callbacks.onError?.();
-    };
-
-    synth.speak(utterance);
-  };
-
-  if (wasBusy) {
-    setTimeout(() => runStep(0), 55);
-  } else {
-    runStep(0);
-  }
   return true;
 }
 

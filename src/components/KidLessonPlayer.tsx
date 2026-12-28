@@ -29,7 +29,6 @@ import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
 import {
   ensureVoicesLoaded,
-  getVietnameseVoiceStatus,
   speakBilingual,
   speakEnglish,
   speakSequence,
@@ -63,7 +62,6 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
   const [speechRate, setSpeechRate] = useState<0.78 | 0.94>(0.78);
   const [autoGuideEnabled, setAutoGuideEnabled] = useState(true);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
-  const [onlyMaleViBrowser, setOnlyMaleViBrowser] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
 
   // Guest trial tracking (1 free trial lesson, then must register)
@@ -96,10 +94,6 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
   useEffect(() => {
     setGuestTrial(readGuestTrialState());
     setTrialStateLoaded(true);
-    void ensureVoicesLoaded(700).then(() => {
-      const status = getVietnameseVoiceStatus();
-      setOnlyMaleViBrowser(status.onlyMaleAvailable);
-    });
   }, []);
 
   const stopAllAudio = useCallback(() => {
@@ -734,16 +728,6 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
           </div>
         </div>
       </div>
-
-      {/* Notice ONLY when browser exposes zero female Vietnamese voices (so male voice is blocked) */}
-      {onlyMaleViBrowser && (
-        <div className="rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 px-4 py-2.5 text-xs font-bold text-amber-900 dark:text-amber-200">
-          💡 Trình duyệt hiện tại chỉ có giọng nam Tiếng Việt nên hệ thống đã tự
-          ẩn giọng nam. Phụ huynh mở bằng <strong>Microsoft Edge</strong>,{" "}
-          <strong>Safari</strong> hoặc <strong>Chrome trên điện thoại</strong>{" "}
-          để nghe giọng nữ Tiếng Việt tự nhiên nhất nhé!
-        </div>
-      )}
 
       {/* Autoplay Fallback Banner (Only shown if mobile browser paused initial auto-speech) */}
       {autoplayBlocked && (
