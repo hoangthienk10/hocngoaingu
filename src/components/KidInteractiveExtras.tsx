@@ -9,7 +9,11 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import { speakEnglish, speakVietnamese, stopSpeaking } from "@/lib/speech";
+import {
+  speakSequence,
+  speakVietnamese,
+  stopSpeaking,
+} from "@/lib/speech";
 
 interface SpeechRecognitionEventLike {
   results: {
@@ -125,15 +129,21 @@ export function VoiceRepeatButton({
         setListening(false);
         if (matched) {
           setResult({ status: "matched", heard });
-          speakVietnamese(`Giỏi quá! Bé đọc từ ${word} thật to và chuẩn luôn!`);
+          speakSequence([
+            { lang: "vi", text: "Giỏi quá! Bé đọc từ", pauseAfterMs: 320 },
+            { lang: "en", text: word, rate: speechRate, pauseAfterMs: 450 },
+            { lang: "vi", text: "thật to và chuẩn luôn!" },
+          ]);
         } else {
           setResult({ status: "retry", heard });
-          speakVietnamese(
-            "Bé cố gắng rất tốt! Nghe cô đọc lại một lần rồi thử nói lại nhé!"
-          );
-          setTimeout(() => {
-            speakEnglish(word, { rate: speechRate });
-          }, 2600);
+          speakSequence([
+            {
+              lang: "vi",
+              text: "Bé cố gắng rất tốt! Nghe cô đọc lại một lần rồi thử nói lại nhé!",
+              pauseAfterMs: 700,
+            },
+            { lang: "en", text: word, rate: speechRate },
+          ]);
         }
       };
 
@@ -265,7 +275,11 @@ export function LetterTileSpelling({
     if (guess.length === targetStr.length) {
       if (guess === targetStr) {
         setSolved(true);
-        speakVietnamese(`Hoan hô! Bé ghép chuẩn từ ${word}, nghĩa là ${meaningVi}!`);
+        speakSequence([
+          { lang: "vi", text: "Hoan hô! Bé ghép chuẩn từ", pauseAfterMs: 320 },
+          { lang: "en", text: word, rate: 0.82, pauseAfterMs: 550 },
+          { lang: "vi", text: meaningVi },
+        ]);
       } else {
         speakVietnamese("Gần đúng rồi! Bé bấm Làm lại để ghép lại chữ nhé!");
       }

@@ -1,5 +1,5 @@
 // Auto-generated static audio library manifest (DO NOT EDIT BY HAND)
-// Contains 3758 pre-generated female neural MP3 clips (25.46 MB total).
+// Contains 3762 pre-generated female neural MP3 clips (24.13 MB total).
 export const STATIC_AUDIO_IDS: ReadonlySet<string> = new Set([
   "en_00313120a441",
   "en_003a87bf2e7d",
@@ -1796,6 +1796,7 @@ export const STATIC_AUDIO_IDS: ReadonlySet<string> = new Set([
   "vi_189d9f54e0db",
   "vi_18b4c54bd986",
   "vi_18cbf660a91b",
+  "vi_18d8aca09859",
   "vi_190d8660ff26",
   "vi_193284738bbc",
   "vi_19396d0fc234",
@@ -2750,6 +2751,7 @@ export const STATIC_AUDIO_IDS: ReadonlySet<string> = new Set([
   "vi_82fef51cc5ab",
   "vi_83096903f8cb",
   "vi_8347618f5fce",
+  "vi_834a15a8d479",
   "vi_8362f03692b1",
   "vi_83884b63eef0",
   "vi_83bf96cf528a",
@@ -3580,6 +3582,7 @@ export const STATIC_AUDIO_IDS: ReadonlySet<string> = new Set([
   "vi_ea6b9fb8ce1a",
   "vi_ea7d81622db8",
   "vi_ea9587be8e6b",
+  "vi_ead40d29433f",
   "vi_ead70d29d2e2",
   "vi_ead9a272be88",
   "vi_eadb06d4395b",
@@ -3628,6 +3631,7 @@ export const STATIC_AUDIO_IDS: ReadonlySet<string> = new Set([
   "vi_f1e3d061357e",
   "vi_f1f2e37dcb06",
   "vi_f1f66b57d7cb",
+  "vi_f1f9f458a877",
   "vi_f216c40a49e6",
   "vi_f220fb88cd98",
   "vi_f2a6c00195e6",

@@ -170,7 +170,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     }
   }, [accessCheck, lesson, trialSessionActive]);
 
-  // Helper to speak snappy welcome + first word guidance using pre-baked static MP3 clips (100% cache hit!)
+  // Helper to speak warm welcome + first word guidance with comfortable breathing pauses
   const playWelcomeGuidance = useCallback(
     (targetLesson: KidLesson) => {
       const firstCard = targetLesson.vocabCards[0];
@@ -178,6 +178,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
         {
           lang: "vi",
           text: `Chào bé yêu! Cùng học bài ${targetLesson.title} nhé!`,
+          pauseAfterMs: 800,
         },
       ];
 
@@ -186,10 +187,12 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
           lang: "en",
           text: firstCard.word,
           rate: speechRate,
+          pauseAfterMs: 650,
         });
         steps.push({
           lang: "vi",
           text: firstCard.meaningVi,
+          pauseAfterMs: 750,
         });
         steps.push({
           lang: "vi",
@@ -321,7 +324,13 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
       return;
     }
     const timer = setTimeout(() => {
-      const steps: SpeechStep[] = [{ lang: "vi", text: currentQuiz.promptVi }];
+      const steps: SpeechStep[] = [
+        {
+          lang: "vi",
+          text: currentQuiz.promptVi,
+          pauseAfterMs: currentQuiz.audioText ? 750 : 0,
+        },
+      ];
       if (currentQuiz.audioText) {
         steps.push({
           lang: "en",
@@ -330,7 +339,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
         });
       }
       speakSequence(steps);
-    }, 320);
+    }, 380);
     return () => {
       clearTimeout(timer);
     };
@@ -585,13 +594,18 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
       prev.includes(bounded) ? prev : [...prev, bounded]
     );
 
-    // Auto-read the newly focused word so young kids hear it immediately
+    // Auto-read the newly focused word with clear pause between EN and VI
     const targetCard = lesson.vocabCards[bounded];
     if (autoGuideEnabled && targetCard) {
       setTimeout(() => {
         speakSequence(
           [
-            { lang: "en", text: targetCard.word, rate: speechRate },
+            {
+              lang: "en",
+              text: targetCard.word,
+              rate: speechRate,
+              pauseAfterMs: 650,
+            },
             { lang: "vi", text: targetCard.meaningVi },
           ],
           {
@@ -600,7 +614,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
             onError: () => setSpeakingId(null),
           }
         );
-      }, 140);
+      }, 220);
     }
   };
 
@@ -625,10 +639,21 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
 
     for (let i = startIdx; i < lesson.storyLines.length; i++) {
       const line = lesson.storyLines[i];
-      steps.push({ lang: "en", text: line.en, rate: speechRate });
+      const isLastLine = i === lesson.storyLines.length - 1;
+      steps.push({
+        lang: "en",
+        text: line.en,
+        rate: speechRate,
+        pauseAfterMs: storyBilingual ? 620 : isLastLine ? 0 : 900,
+      });
       stepLineMap.push(i);
       if (storyBilingual) {
-        steps.push({ lang: "vi", text: line.vi, rate: 0.98 });
+        steps.push({
+          lang: "vi",
+          text: line.vi,
+          rate: 0.92,
+          pauseAfterMs: isLastLine ? 0 : 950,
+        });
         stepLineMap.push(i);
       }
     }
@@ -662,11 +687,26 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
       setCorrectCount((prev) => prev + 1);
       speakBilingual(currentQuiz.correctLabel, currentQuiz.praiseVi, {
         enRate: 0.84,
+        pauseBetweenMs: 650,
       });
     } else {
-      speakVietnamese(
-        `Chưa đúng rồi bé ơi! Đáp án đúng là ${currentQuiz.correctLabel}. ${currentQuiz.praiseVi}`
-      );
+      speakSequence([
+        {
+          lang: "vi",
+          text: "Chưa đúng rồi bé ơi! Đáp án đúng là",
+          pauseAfterMs: 420,
+        },
+        {
+          lang: "en",
+          text: currentQuiz.correctLabel,
+          rate: speechRate,
+          pauseAfterMs: 680,
+        },
+        {
+          lang: "vi",
+          text: currentQuiz.praiseVi,
+        },
+      ]);
     }
   };
 

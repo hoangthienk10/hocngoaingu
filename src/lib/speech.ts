@@ -22,6 +22,8 @@ export interface SpeechStep {
   text: string;
   rate?: number;
   pitch?: number;
+  /** Natural pause (ms) after this step before the next step starts. */
+  pauseAfterMs?: number;
 }
 
 export interface VietnameseVoiceStatus {
@@ -35,6 +37,8 @@ let activeSequenceId = 0;
 let cachedVoices: SpeechSynthesisVoice[] = [];
 let voicesListenerAttached = false;
 let activeAudio: HTMLAudioElement | null = null;
+let activePauseTimer: ReturnType<typeof setTimeout> | null = null;
+let activePauseResolve: (() => void) | null = null;
 
 // Preloaded static MP3 cache (0ms playback, 0 AI calls!) + fallback server TTS cache
 const preloadedStaticUrls = new Set<string>();
@@ -220,7 +224,33 @@ export function prefetchTtsBatch(
   }
 }
 
+function clearActivePause(): void {
+  if (activePauseTimer) {
+    clearTimeout(activePauseTimer);
+    activePauseTimer = null;
+  }
+  if (activePauseResolve) {
+    const resolve = activePauseResolve;
+    activePauseResolve = null;
+    resolve();
+  }
+}
+
+function waitPause(ms: number, seqId: number): Promise<void> {
+  if (ms <= 0 || activeSequenceId !== seqId) return Promise.resolve();
+  clearActivePause();
+  return new Promise((resolve) => {
+    activePauseResolve = resolve;
+    activePauseTimer = setTimeout(() => {
+      activePauseTimer = null;
+      activePauseResolve = null;
+      resolve();
+    }, ms);
+  });
+}
+
 function stopActiveMedia(): void {
+  clearActivePause();
   if (activeAudio) {
     try {
       activeAudio.onended = null;
@@ -264,11 +294,23 @@ function playStaticMp3(
 
   return new Promise((resolve) => {
     const audio = new Audio(url);
-    // Keep Vietnamese strictly 1.0x (natural tone); let slow/normal toggle adjust English smoothly
+    // Preserve natural vocal timbre when slightly adjusting speed
+    const audioWithPitch = audio as HTMLAudioElement & {
+      preservesPitch?: boolean;
+      mozPreservesPitch?: boolean;
+      webkitPreservesPitch?: boolean;
+    };
+    audioWithPitch.preservesPitch = true;
+    audioWithPitch.mozPreservesPitch = true;
+    audioWithPitch.webkitPreservesPitch = true;
+
+    // Comfortable, unhurried speed for young learners:
+    // - English Slow (🐢): 0.88x | Normal (🐇): 1.0x
+    // - Vietnamese: 0.96x gentle storytelling cadence
     if (lang === "en") {
-      audio.playbackRate = rate >= 0.88 ? 1.08 : 0.94;
+      audio.playbackRate = rate >= 0.88 ? 1.0 : 0.88;
     } else {
-      audio.playbackRate = 1.0;
+      audio.playbackRate = 0.96;
     }
     activeAudio = audio;
 
@@ -435,7 +477,33 @@ async function playServerTtsFallback(
   });
 }
 
-async function speakSingleStep(
+/**
+ * Splits a multi-sentence string into natural clauses so unbaked browser/server TTS
+ * always breathes clearly between sentences instead of rushing non-stop.
+ */
+function splitIntoNaturalSegments(
+  text: string
+): Array<{ text: string; pauseAfterMs: number }> {
+  const parts = text
+    .split(/(?<=[.!?…;:])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (parts.length <= 1) {
+    return [{ text, pauseAfterMs: 0 }];
+  }
+
+  return parts.map((part, idx) => {
+    const isLast = idx === parts.length - 1;
+    const endsMajor = /[.!?…]$/.test(part);
+    return {
+      text: part,
+      pauseAfterMs: isLast ? 0 : endsMajor ? 520 : 300,
+    };
+  });
+}
+
+async function speakRawChunk(
   text: string,
   lang: "vi" | "en",
   rate: number,
@@ -465,6 +533,56 @@ async function speakSingleStep(
   return playServerTtsFallback(text, lang, speed, seqId, callbacks);
 }
 
+async function speakSingleStep(
+  text: string,
+  lang: "vi" | "en",
+  rate: number,
+  pitch: number,
+  seqId: number,
+  callbacks: { onStart?: () => void } = {}
+): Promise<"played" | "blocked" | "failed"> {
+  // If exact whole text has a pre-baked static MP3, play it directly at 0ms
+  const wholeId = computeStaticAudioId(lang, text);
+  if (STATIC_AUDIO_IDS.has(wholeId)) {
+    const staticRes = await playStaticMp3(text, lang, rate, seqId, callbacks);
+    if (activeSequenceId !== seqId) return "failed";
+    if (staticRes === "played" || staticRes === "blocked") return staticRes;
+  }
+
+  // Otherwise split multi-sentence text into natural breathing segments
+  const segments = splitIntoNaturalSegments(text);
+  let startedNotified = false;
+
+  for (let i = 0; i < segments.length; i++) {
+    if (activeSequenceId !== seqId) return "failed";
+    const seg = segments[i];
+    const status = await speakRawChunk(
+      seg.text,
+      lang,
+      rate,
+      pitch,
+      seqId,
+      {
+        onStart: () => {
+          if (!startedNotified) {
+            startedNotified = true;
+            callbacks.onStart?.();
+          }
+        },
+      }
+    );
+    if (activeSequenceId !== seqId) return "failed";
+    if (status === "blocked") return "blocked";
+    if (status === "failed" && segments.length === 1) return "failed";
+
+    if (seg.pauseAfterMs > 0) {
+      await waitPause(seg.pauseAfterMs, seqId);
+    }
+  }
+
+  return "played";
+}
+
 export function speakEnglish(
   text: string,
   options: SpeakOptions = {}
@@ -484,7 +602,7 @@ export function speakEnglish(
     const status = await speakSingleStep(
       trimmed,
       "en",
-      options.rate ?? 0.84,
+      options.rate ?? 0.82,
       options.pitch ?? 1.0,
       seqId,
       { onStart: options.onStart }
@@ -517,7 +635,7 @@ export function speakVietnamese(
     const status = await speakSingleStep(
       trimmed,
       "vi",
-      options.rate ?? 0.98,
+      options.rate ?? 0.92,
       options.pitch ?? 1.0,
       seqId,
       { onStart: options.onStart }
@@ -529,6 +647,17 @@ export function speakVietnamese(
   })();
 
   return true;
+}
+
+function getDefaultStepPauseMs(current: SpeechStep, next: SpeechStep): number {
+  if (typeof current.pauseAfterMs === "number") {
+    return Math.max(0, current.pauseAfterMs);
+  }
+  // Natural breathing pauses tailored for young children:
+  if (current.lang === "en" && next.lang === "vi") return 600;
+  if (current.lang === "vi" && next.lang === "en") return 650;
+  if (current.lang === "en" && next.lang === "en") return 750;
+  return 550;
 }
 
 export function speakSequence(
@@ -558,7 +687,7 @@ export function speakSequence(
       const status = await speakSingleStep(
         trimmed,
         step.lang,
-        step.rate ?? (step.lang === "vi" ? 0.98 : 0.84),
+        step.rate ?? (step.lang === "vi" ? 0.92 : 0.82),
         step.pitch ?? 1.0,
         seqId,
         { onStart: () => callbacks.onStepStart?.(idx) }
@@ -571,7 +700,8 @@ export function speakSequence(
       }
 
       if (idx + 1 < steps.length) {
-        await new Promise((r) => setTimeout(r, 140));
+        const pauseMs = getDefaultStepPauseMs(step, steps[idx + 1]);
+        await waitPause(pauseMs, seqId);
       }
     }
 
@@ -589,6 +719,7 @@ export function speakBilingual(
   options: {
     enRate?: number;
     viRate?: number;
+    pauseBetweenMs?: number;
     onStart?: () => void;
     onEnd?: () => void;
     onError?: () => void;
@@ -596,8 +727,13 @@ export function speakBilingual(
 ): boolean {
   return speakSequence(
     [
-      { lang: "en", text: englishText, rate: options.enRate ?? 0.84 },
-      { lang: "vi", text: vietnameseText, rate: options.viRate ?? 0.98 },
+      {
+        lang: "en",
+        text: englishText,
+        rate: options.enRate ?? 0.82,
+        pauseAfterMs: options.pauseBetweenMs ?? 620,
+      },
+      { lang: "vi", text: vietnameseText, rate: options.viRate ?? 0.92 },
     ],
     {
       onStepStart: (idx) => {
