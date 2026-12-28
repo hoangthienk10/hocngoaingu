@@ -29,6 +29,7 @@ import { FacebookCommunitySection } from "@/components/FacebookCommunityButton";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
 import {
+  prefetchTtsBatch,
   speakBilingual,
   speakEnglish,
   speakVietnamese,
@@ -174,6 +175,13 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
     const syncTrial = () => setGuestTrial(readGuestTrialState());
     window.addEventListener("focus", syncTrial);
     window.addEventListener("storage", syncTrial);
+    // Pre-warm the 4 homepage spotlight words so tapping them plays instantaneously (0ms)
+    prefetchTtsBatch(
+      SOUND_SPOTLIGHT_SAMPLES.flatMap((item) => [
+        { text: item.word, lang: "en" as const, rate: 0.78 },
+        { text: item.vi, lang: "vi" as const },
+      ])
+    );
     return () => {
       window.removeEventListener("focus", syncTrial);
       window.removeEventListener("storage", syncTrial);

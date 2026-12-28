@@ -4,9 +4,27 @@ import { GoogleGenAI } from "@google/genai";
 export const runtime = "nodejs";
 export const maxDuration = 25;
 
-// In-memory LRU cache to avoid redundant Gemini TTS calls for repeated words/phrases
+// In-memory LRU cache + in-flight dedup map on warm serverless instances
 const AUDIO_CACHE = new Map<string, { data: Buffer; mimeType: string }>();
-const MAX_CACHE_ENTRIES = 120;
+const INFLIGHT_SYNTH = new Map<
+  string,
+  Promise<{ data: Buffer; mimeType: string } | null>
+>();
+const MAX_CACHE_ENTRIES = 180;
+
+let cachedAiClient: GoogleGenAI | null = null;
+let cachedApiKey = "";
+
+function getAiClient(apiKey: string): GoogleGenAI {
+  if (!cachedAiClient || cachedApiKey !== apiKey) {
+    cachedApiKey = apiKey;
+    cachedAiClient = new GoogleGenAI({
+      apiKey,
+      httpOptions: { apiVersion: "v1beta", timeout: 14_000 },
+    });
+  }
+  return cachedAiClient;
+}
 
 function sanitizeTtsText(raw: string, lang: "vi" | "en"): string {
   let cleaned = raw
@@ -28,6 +46,9 @@ function setCache(key: string, value: { data: Buffer; mimeType: string }) {
   AUDIO_CACHE.set(key, value);
 }
 
+const IMMUTABLE_CACHE_HEADER =
+  "public, max-age=31536000, s-maxage=31536000, immutable";
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -35,7 +56,7 @@ export async function GET(request: Request) {
     const speedParam = searchParams.get("speed") === "normal" ? "normal" : "slow";
     const rawText = (searchParams.get("text") ?? "").trim();
 
-    const text = sanitizeTtsText(rawText, langParam).slice(0, 360);
+    const text = sanitizeTtsText(rawText, langParam).slice(0, 320);
     if (!text) {
       return NextResponse.json(
         { ok: false, error: "Missing text parameter." },
@@ -50,8 +71,7 @@ export async function GET(request: Request) {
         status: 200,
         headers: {
           "Content-Type": cached.mimeType,
-          "Cache-Control":
-            "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400",
+          "Cache-Control": IMMUTABLE_CACHE_HEADER,
           "X-TTS-Cache": "HIT",
         },
       });
@@ -70,63 +90,72 @@ export async function GET(request: Request) {
       );
     }
 
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: { apiVersion: "v1beta", timeout: 14_000 },
-    });
+    let pending = INFLIGHT_SYNTH.get(cacheKey);
+    if (!pending) {
+      const ai = getAiClient(apiKey);
+      const style =
+        langParam === "vi"
+          ? "Sweet, clear young Vietnamese female teacher, cheerful and natural."
+          : speedParam === "slow"
+          ? "Clear young female English teacher, slow and distinct for kids."
+          : "Clear young female English teacher, cheerful and natural.";
 
-    const style =
-      langParam === "vi"
-        ? "warm, sweet, clear young Vietnamese female teacher speaking gently and cheerfully to young children"
-        : speedParam === "slow"
-        ? "warm, sweet, crystal-clear young female English teacher pronouncing slowly and distinctly for young children learning English"
-        : "warm, sweet, clear young female English teacher speaking naturally and cheerfully to young children";
-
-    const interaction = await ai.interactions.create({
-      model: "gemini-3.8-flash-lite-tts",
-      input: [
-        {
-          type: "user_input",
-          content: [
+      pending = ai.interactions
+        .create({
+          model: "gemini-3.8-flash-lite-tts",
+          input: [
             {
-              type: "text",
-              text,
-              annotations: [
+              type: "user_input",
+              content: [
                 {
-                  type: "speech_metadata",
-                  style,
+                  type: "text",
+                  text,
+                  annotations: [
+                    {
+                      type: "speech_metadata",
+                      style,
+                    },
+                  ],
                 },
               ],
             },
           ],
-        },
-      ],
-      store: false,
-      response_format: { type: "audio" },
-      generation_config: {
-        // Leda: youthful, gentle, clear female voice
-        speech_config: [{ voice: "Leda" }],
-      },
-    });
+          store: false,
+          response_format: { type: "audio" },
+          generation_config: {
+            speech_config: [{ voice: "Leda" }],
+          },
+        })
+        .then((interaction) => {
+          const audio = interaction.output_audio;
+          if (!audio?.data) return null;
+          const result = {
+            data: Buffer.from(audio.data, "base64"),
+            mimeType: audio.mime_type || "audio/wav",
+          };
+          setCache(cacheKey, result);
+          return result;
+        })
+        .finally(() => {
+          INFLIGHT_SYNTH.delete(cacheKey);
+        });
 
-    const audio = interaction.output_audio;
-    if (!audio?.data) {
+      INFLIGHT_SYNTH.set(cacheKey, pending);
+    }
+
+    const synthesized = await pending;
+    if (!synthesized) {
       return NextResponse.json(
         { ok: false, error: "No audio returned by TTS." },
         { status: 502 }
       );
     }
 
-    const buffer = Buffer.from(audio.data, "base64");
-    const mimeType = audio.mime_type || "audio/wav";
-    setCache(cacheKey, { data: buffer, mimeType });
-
-    return new NextResponse(new Uint8Array(buffer), {
+    return new NextResponse(new Uint8Array(synthesized.data), {
       status: 200,
       headers: {
-        "Content-Type": mimeType,
-        "Cache-Control":
-          "public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400",
+        "Content-Type": synthesized.mimeType,
+        "Cache-Control": IMMUTABLE_CACHE_HEADER,
         "X-TTS-Cache": "MISS",
       },
     });

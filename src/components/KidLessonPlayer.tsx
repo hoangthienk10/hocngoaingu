@@ -29,6 +29,7 @@ import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
 import {
   ensureVoicesLoaded,
+  prefetchTtsBatch,
   speakBilingual,
   speakEnglish,
   speakSequence,
@@ -169,25 +170,22 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     }
   }, [accessCheck, lesson, trialSessionActive]);
 
-  // Helper to speak the welcome + first word guidance automatically
+  // Helper to speak snappy welcome + first word guidance automatically
   const playWelcomeGuidance = useCallback(
     (targetLesson: KidLesson) => {
       const firstCard = targetLesson.vocabCards[0];
       const childGreeting = account?.childName
         ? `Chào bé ${account.childName}!`
         : "Chào bé yêu!";
+      // Split into short parallel-prefetched segments so the first greeting starts FAST!
       const steps: SpeechStep[] = [
         {
           lang: "vi",
-          text: `${childGreeting} Chào mừng bé đến với bài học ${targetLesson.title}. ${targetLesson.aiTeacherIntro}`,
+          text: `${childGreeting} Cùng học bài ${targetLesson.title} nhé!`,
         },
       ];
 
       if (firstCard) {
-        steps.push({
-          lang: "vi",
-          text: "Bé hãy nhìn vào bức tranh thật to trên màn hình và lắng nghe từ đầu tiên nhé!",
-        });
         steps.push({
           lang: "en",
           text: firstCard.word,
@@ -195,7 +193,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
         });
         steps.push({
           lang: "vi",
-          text: `Nghĩa là ${firstCard.meaningVi}. Bé hãy đọc theo cô nào!`,
+          text: `${firstCard.meaningVi}. Bé hãy đọc theo cô nào!`,
         });
       }
 
@@ -218,6 +216,52 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     },
     [account?.childName, speechRate]
   );
+
+  // AGGRESSIVE BACKGROUND PREFETCH: Warm up current & upcoming card/story/quiz audio
+  // so clicking ANY English/Vietnamese audio button plays INSTANTLY (0ms)!
+  useEffect(() => {
+    if (!lesson || accessCheck.status !== "allowed") return;
+    const queue: Array<{ text: string; lang: "vi" | "en"; rate?: number }> = [];
+
+    if (step === "cards") {
+      // Prefetch current card + next 2 cards completely
+      const cardsToWarm = lesson.vocabCards.slice(vocabIndex, vocabIndex + 3);
+      for (const card of cardsToWarm) {
+        queue.push({ text: card.word, lang: "en", rate: speechRate });
+        queue.push({ text: card.meaningVi, lang: "vi" });
+        queue.push({
+          text: `${card.meaningVi}. ${card.exampleVi}`,
+          lang: "vi",
+        });
+        queue.push({ text: card.exampleEn, lang: "en", rate: speechRate });
+        queue.push({ text: card.exampleVi, lang: "vi" });
+      }
+      // Also warm the story intro prompt if near the last card
+      if (vocabIndex >= lesson.vocabCards.length - 1) {
+        queue.push({
+          text: "Bây giờ chúng mình cùng nghe câu chuyện song ngữ thật vui nhé!",
+          lang: "vi",
+        });
+      }
+    } else if (step === "story") {
+      for (const line of lesson.storyLines) {
+        queue.push({ text: line.en, lang: "en", rate: speechRate });
+        queue.push({ text: line.vi, lang: "vi" });
+      }
+    } else if (step === "game" && !gameFinished) {
+      const upcoming = lesson.quiz.slice(quizIndex, quizIndex + 2);
+      for (const q of upcoming) {
+        queue.push({ text: q.promptVi, lang: "vi" });
+        if (q.audioText) {
+          queue.push({ text: q.audioText, lang: "en", rate: speechRate });
+        }
+        queue.push({ text: q.correctLabel, lang: "en", rate: 0.84 });
+        queue.push({ text: q.praiseVi, lang: "vi" });
+      }
+    }
+
+    prefetchTtsBatch(queue);
+  }, [accessCheck.status, gameFinished, lesson, quizIndex, speechRate, step, vocabIndex]);
 
   // AUTO-PLAY VOICE GUIDANCE IMMEDIATELY UPON ENTERING LESSON
   useEffect(() => {
@@ -502,6 +546,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     storySessionRef.current += 1;
     setIsStoryPlaying(false);
     setAutoplayBlocked(false);
+    setSpeakingId(id);
     speakEnglish(text, {
       rate: customRate ?? speechRate,
       onStart: () => setSpeakingId(id),
@@ -514,6 +559,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     storySessionRef.current += 1;
     setIsStoryPlaying(false);
     setAutoplayBlocked(false);
+    setSpeakingId(id);
     speakVietnamese(text, {
       onStart: () => setSpeakingId(id),
       onEnd: () => setSpeakingId((prev) => (prev === id ? null : prev)),
@@ -525,6 +571,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     storySessionRef.current += 1;
     setIsStoryPlaying(false);
     setAutoplayBlocked(false);
+    setSpeakingId(id);
     speakBilingual(en, vi, {
       enRate: speechRate,
       onStart: () => setSpeakingId(id),
@@ -566,9 +613,9 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     if (autoGuideEnabled && nextStep === "story") {
       setTimeout(() => {
         speakVietnamese(
-          "Bây giờ chúng mình cùng nghe câu chuyện song ngữ thật vui nhé! Bé hãy bấm nút Nghe kể chuyện để bắt đầu nào."
+          "Bây giờ chúng mình cùng nghe câu chuyện song ngữ thật vui nhé!"
         );
-      }, 220);
+      }, 120);
     }
   };
 

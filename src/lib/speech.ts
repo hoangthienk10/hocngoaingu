@@ -26,10 +26,11 @@ let activeSequenceId = 0;
 let cachedVoices: SpeechSynthesisVoice[] = [];
 let voicesListenerAttached = false;
 let activeAudio: HTMLAudioElement | null = null;
-let activeFetchAbort: AbortController | null = null;
 
-// Client-side audio URL cache so repeated plays of any phrase are instant (0ms)
+// Client-side Blob URL cache + in-flight request deduplication so prefetched
+// or repeated clips play in 0ms with ZERO duplicate network calls.
 const clientAudioUrlCache = new Map<string, string>();
+const inflightTtsFetch = new Map<string, Promise<string | null>>();
 
 export function isSpeechSupported(): boolean {
   return typeof window !== "undefined";
@@ -55,11 +56,8 @@ function refreshVoiceCache(): SpeechSynthesisVoice[] {
   return cachedVoices;
 }
 
-/**
- * Waits briefly for browser TTS voices to populate (especially on first page load).
- */
 export function ensureVoicesLoaded(
-  timeoutMs = 500
+  timeoutMs = 350
 ): Promise<SpeechSynthesisVoice[]> {
   if (!hasBrowserSpeechSynthesis()) return Promise.resolve([]);
   const immediate = refreshVoiceCache();
@@ -83,10 +81,6 @@ export function ensureVoicesLoaded(
   });
 }
 
-/**
- * Cleans emojis, arrows, and formatting symbols that cause TTS engines
- * to stutter, spell symbols aloud, or distort tone.
- */
 export function cleanTextForSpeech(text: string, lang: "vi" | "en"): string {
   let cleaned = text
     .replace(/\p{Extended_Pictographic}/gu, " ")
@@ -103,9 +97,6 @@ export function cleanTextForSpeech(text: string, lang: "vi" | "en"): string {
   return cleaned.replace(/\s+/g, " ").trim();
 }
 
-/**
- * Explicit denylist of MALE Vietnamese browser voices (Microsoft An, NamMinh, vid, vif...).
- */
 export function isMaleVietnameseVoice(v: SpeechSynthesisVoice): boolean {
   const id = `${v.name} ${v.voiceURI}`;
   return /NamMinh|Nam Minh|Microsoft An|\bAn\b|vi-vn-x-vid|vi-vn-x-vif|vnm-m|m00|\bMale\b|Giọng nam|\bNam\b|\bMinh\b|\bTrung\b|\bHùng\b|\bHung\b|\bTuấn\b|\bTuan\b|\bQuân\b|\bQuan\b|\bLong\b|\bĐức\b|\bDuc\b/i.test(
@@ -113,9 +104,6 @@ export function isMaleVietnameseVoice(v: SpeechSynthesisVoice): boolean {
   );
 }
 
-/**
- * Explicit denylist of MALE English browser voices.
- */
 export function isMaleEnglishVoice(v: SpeechSynthesisVoice): boolean {
   const id = `${v.name} ${v.voiceURI}`;
   return /en-us-x-iom|en-us-x-iol|en-us-x-tpd|en-gb-x-gbb|en-gb-x-gbd|en-gb-x-rjs|Google UK English Male|\b(David|Mark|Guy|Daniel|Alex|Fred|George|Ryan|Christopher|Eric|Steffan|Andrew|Brian|Roger|Thomas|Arthur|Oliver|Liam|Aaron|Martin|James|William|Richard|Male)\b/i.test(
@@ -206,7 +194,6 @@ export function selectPreferredVietnameseVoice(
 }
 
 export function getVietnameseVoiceStatus(): VietnameseVoiceStatus {
-  // Server-backed Gemini neural female voice (/api/tts) works on every browser
   return {
     checked: true,
     hasFemaleVoice: true,
@@ -216,10 +203,6 @@ export function getVietnameseVoiceStatus(): VietnameseVoiceStatus {
 }
 
 function stopActiveMedia(): void {
-  if (activeFetchAbort) {
-    activeFetchAbort.abort();
-    activeFetchAbort = null;
-  }
   if (activeAudio) {
     try {
       activeAudio.onended = null;
@@ -242,9 +225,109 @@ export function stopSpeaking(): void {
 }
 
 /**
- * Fetches studio-clear female neural voice audio from /api/tts (Gemini 3.8 Flash-Lite TTS)
- * with client-side Blob URL caching, returning "played" | "blocked" | "failed".
+ * Fetches and caches a Gemini Leda TTS Blob URL without aborting on user skip,
+ * so background prefetches finish into the RAM cache for instant 0ms playback!
  */
+export function fetchOrGetTtsBlobUrl(
+  rawText: string,
+  lang: "vi" | "en",
+  speed: "slow" | "normal" = "normal"
+): Promise<string | null> {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  const text = cleanTextForSpeech(rawText, lang);
+  if (!text) return Promise.resolve(null);
+
+  const effectiveSpeed: "slow" | "normal" = lang === "vi" ? "normal" : speed;
+  const cacheKey = `${lang}:${effectiveSpeed}:${text}`;
+
+  const cached = clientAudioUrlCache.get(cacheKey);
+  if (cached) return Promise.resolve(cached);
+
+  const existingPromise = inflightTtsFetch.get(cacheKey);
+  if (existingPromise) return existingPromise;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 14_000);
+
+  const p = fetch(
+    `/api/tts?lang=${lang}&speed=${effectiveSpeed}&text=${encodeURIComponent(text)}`,
+    { signal: controller.signal }
+  )
+    .then(async (res) => {
+      clearTimeout(timeout);
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      if (blob.size < 200) return null;
+      const blobUrl = URL.createObjectURL(blob);
+      if (clientAudioUrlCache.size > 160) {
+        const oldest = clientAudioUrlCache.keys().next().value;
+        if (oldest) {
+          const oldUrl = clientAudioUrlCache.get(oldest);
+          if (oldUrl) URL.revokeObjectURL(oldUrl);
+          clientAudioUrlCache.delete(oldest);
+        }
+      }
+      clientAudioUrlCache.set(cacheKey, blobUrl);
+      return blobUrl;
+    })
+    .catch(() => {
+      clearTimeout(timeout);
+      return null;
+    })
+    .finally(() => {
+      inflightTtsFetch.delete(cacheKey);
+    });
+
+  inflightTtsFetch.set(cacheKey, p);
+  return p;
+}
+
+/**
+ * Warms up multiple TTS clips concurrently in the background (with gentle concurrency limit)
+ * so every button click plays in ~0ms!
+ */
+export function prefetchTtsBatch(
+  items: Array<{ text: string; lang: "vi" | "en"; rate?: number }>
+): void {
+  if (typeof window === "undefined" || items.length === 0) return;
+
+  // Deduplicate before queueing
+  const seen = new Set<string>();
+  const queue: Array<{ text: string; lang: "vi" | "en"; speed: "slow" | "normal" }> = [];
+  for (const item of items) {
+    const cleaned = cleanTextForSpeech(item.text, item.lang);
+    if (!cleaned) continue;
+    const speed: "slow" | "normal" =
+      item.lang === "vi"
+        ? "normal"
+        : (item.rate ?? 0.84) < 0.86
+        ? "slow"
+        : "normal";
+    const key = `${item.lang}:${speed}:${cleaned}`;
+    if (seen.has(key) || clientAudioUrlCache.has(key)) continue;
+    seen.add(key);
+    queue.push({ text: cleaned, lang: item.lang, speed });
+  }
+
+  if (queue.length === 0) return;
+
+  // Run up to 3 background prefetches at a time so audio feels instantaneous without flooding
+  const MAX_CONCURRENCY = 3;
+  let cursor = 0;
+
+  const worker = async () => {
+    while (cursor < queue.length) {
+      const next = queue[cursor++];
+      await fetchOrGetTtsBlobUrl(next.text, next.lang, next.speed);
+    }
+  };
+
+  const workers = Math.min(MAX_CONCURRENCY, queue.length);
+  for (let i = 0; i < workers; i++) {
+    void worker();
+  }
+}
+
 async function playServerTts(
   text: string,
   lang: "vi" | "en",
@@ -254,43 +337,8 @@ async function playServerTts(
 ): Promise<"played" | "blocked" | "failed"> {
   if (typeof window === "undefined") return "failed";
 
-  const cacheKey = `${lang}:${speed}:${text}`;
-  let blobUrl = clientAudioUrlCache.get(cacheKey);
-
-  if (!blobUrl) {
-    const controller = new AbortController();
-    activeFetchAbort = controller;
-    const timeout = setTimeout(() => controller.abort(), 12_000);
-
-    try {
-      const url = `/api/tts?lang=${lang}&speed=${speed}&text=${encodeURIComponent(text)}`;
-      const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timeout);
-      if (activeSequenceId !== seqId) return "failed";
-      if (!res.ok) return "failed";
-      const blob = await res.blob();
-      if (activeSequenceId !== seqId || blob.size < 200) return "failed";
-      blobUrl = URL.createObjectURL(blob);
-      if (clientAudioUrlCache.size > 80) {
-        const oldest = clientAudioUrlCache.keys().next().value;
-        if (oldest) {
-          const oldUrl = clientAudioUrlCache.get(oldest);
-          if (oldUrl) URL.revokeObjectURL(oldUrl);
-          clientAudioUrlCache.delete(oldest);
-        }
-      }
-      clientAudioUrlCache.set(cacheKey, blobUrl);
-    } catch {
-      clearTimeout(timeout);
-      return "failed";
-    } finally {
-      if (activeFetchAbort === controller) {
-        activeFetchAbort = null;
-      }
-    }
-  }
-
-  if (activeSequenceId !== seqId) return "failed";
+  const blobUrl = await fetchOrGetTtsBlobUrl(text, lang, speed);
+  if (!blobUrl || activeSequenceId !== seqId) return "failed";
 
   return new Promise<"played" | "blocked" | "failed">((resolve) => {
     const audio = new Audio(blobUrl);
@@ -331,10 +379,6 @@ async function playServerTts(
   });
 }
 
-/**
- * Browser Web Speech API playback helper (used for instant English female/child voices,
- * and as fallback for Vietnamese ONLY when a native female voice is installed).
- */
 function playBrowserUtterance(
   text: string,
   lang: "vi" | "en",
@@ -349,7 +393,6 @@ function playBrowserUtterance(
   let chosenVoice: SpeechSynthesisVoice | null = null;
   if (lang === "vi") {
     chosenVoice = selectPreferredVietnameseVoice(voices);
-    // Strict rule: never fall back to a male Vietnamese voice
     if (voices.length > 0 && !chosenVoice) {
       return Promise.resolve("failed");
     }
@@ -414,7 +457,6 @@ export function speakEnglish(
     const pitch = options.pitch ?? 1.0;
     const speed: "slow" | "normal" = rate < 0.86 ? "slow" : "normal";
 
-    // Primary for English: Same warm, studio-clear Gemini Neural Female Voice (Leda)!
     const serverRes = await playServerTts(trimmed, "en", speed, seqId, {
       onStart: options.onStart,
     });
@@ -429,7 +471,6 @@ export function speakEnglish(
       return;
     }
 
-    // Fallback: instant browser female/child English voice if server TTS is unreachable
     const res = await playBrowserUtterance(trimmed, "en", rate, pitch, seqId, {
       onStart: options.onStart,
     });
@@ -458,7 +499,6 @@ export function speakVietnamese(
   stopActiveMedia();
 
   void (async () => {
-    // Primary for Vietnamese: Studio-clear Gemini Neural Female Voice (works on 100% of browsers!)
     const serverRes = await playServerTts(trimmed, "vi", "normal", seqId, {
       onStart: options.onStart,
     });
@@ -473,7 +513,6 @@ export function speakVietnamese(
       return;
     }
 
-    // Fallback: native browser female Vietnamese voice ONLY (never male)
     const localRes = await playBrowserUtterance(
       trimmed,
       "vi",
@@ -507,6 +546,19 @@ export function speakSequence(
 
   const seqId = ++activeSequenceId;
   stopActiveMedia();
+
+  // PARALLEL PREFETCH ALL STEPS AT t=0 so step 2, 3... play with 0ms gap!
+  for (const step of steps) {
+    const cleaned = cleanTextForSpeech(step.text, step.lang);
+    if (!cleaned) continue;
+    const speed: "slow" | "normal" =
+      step.lang === "vi"
+        ? "normal"
+        : (step.rate ?? 0.84) < 0.86
+        ? "slow"
+        : "normal";
+    void fetchOrGetTtsBlobUrl(cleaned, step.lang, speed);
+  }
 
   void (async () => {
     for (let idx = 0; idx < steps.length; idx++) {
@@ -556,9 +608,8 @@ export function speakSequence(
         return;
       }
 
-      // Brief natural pause between steps
       if (idx + 1 < steps.length) {
-        await new Promise((r) => setTimeout(r, 200));
+        await new Promise((r) => setTimeout(r, 150));
       }
     }
 
