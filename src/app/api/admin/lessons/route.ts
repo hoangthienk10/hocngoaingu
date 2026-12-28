@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
-import {
-  buildQuizFromCards,
-  generateLocalAiKidLesson,
-} from "@/lib/ai-lesson-engine";
+import { buildQuizFromCards } from "@/lib/ai-lesson-engine";
 import {
   createCustomLessonRepo,
   listAllCustomLessonsAdminRepo,
 } from "@/lib/server/custom-lessons-store";
+import { generateLessonWithGeminiFallback } from "@/lib/server/gemini-lesson-generator";
 import { requireAdmin } from "@/lib/server/require-admin";
 import type {
   KidLesson,
@@ -17,6 +15,7 @@ import type {
 } from "@/types/kids";
 
 export const runtime = "nodejs";
+export const maxDuration = 45;
 
 const VALID_STAGES: KidStage[] = ["preschool", "primary_1_2", "primary_3_5"];
 const VALID_COLORS: KidLesson["themeColor"][] = [
@@ -77,7 +76,7 @@ export async function POST(request: Request) {
         ? body.stage
         : "preschool";
 
-    // Free AI draft generation for Admin before publishing
+    // AI draft generation for Admin before publishing (uses live Gemini AI with local fallback)
     if (body.action === "draft") {
       const topic = (body.topic ?? "").trim();
       if (topic.length < 2) {
@@ -86,8 +85,11 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      const draft = generateLocalAiKidLesson({ topic, stage });
-      return NextResponse.json({ ok: true, draft });
+      const { lesson: draft, engine } = await generateLessonWithGeminiFallback({
+        topic,
+        stage,
+      });
+      return NextResponse.json({ ok: true, draft, engine });
     }
 
     // Publish custom lesson to Supabase CMS
