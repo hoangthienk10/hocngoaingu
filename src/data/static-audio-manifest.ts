@@ -1,5 +1,5 @@
 // Auto-generated static audio library manifest (DO NOT EDIT BY HAND)
-// Contains 3762 pre-generated female neural MP3 clips (24.13 MB total).
+// Contains 3762 pre-generated female neural MP3 clips (30.37 MB total).
 export const STATIC_AUDIO_IDS: ReadonlySet<string> = new Set([
   "en_00313120a441",
   "en_003a87bf2e7d",

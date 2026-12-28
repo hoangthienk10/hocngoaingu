@@ -294,24 +294,10 @@ function playStaticMp3(
 
   return new Promise((resolve) => {
     const audio = new Audio(url);
-    // Preserve natural vocal timbre when slightly adjusting speed
-    const audioWithPitch = audio as HTMLAudioElement & {
-      preservesPitch?: boolean;
-      mozPreservesPitch?: boolean;
-      webkitPreservesPitch?: boolean;
-    };
-    audioWithPitch.preservesPitch = true;
-    audioWithPitch.mozPreservesPitch = true;
-    audioWithPitch.webkitPreservesPitch = true;
-
-    // Comfortable, unhurried speed for young learners:
-    // - English Slow (🐢): 0.88x | Normal (🐇): 1.0x
-    // - Vietnamese: 0.96x gentle storytelling cadence
-    if (lang === "en") {
-      audio.playbackRate = rate >= 0.88 ? 1.0 : 0.88;
-    } else {
-      audio.playbackRate = 0.96;
-    }
+    // CRITICAL: Always play pre-baked neural MP3s at exact 1.0x native rate.
+    // Any playbackRate !== 1.0 triggers browser WSOLA time-stretching which causes
+    // metallic/robotic distortion ("méo tiếng") on 22kHz mono speech MP3s!
+    audio.playbackRate = 1.0;
     activeAudio = audio;
 
     audio.onended = () => {
@@ -602,8 +588,8 @@ export function speakEnglish(
     const status = await speakSingleStep(
       trimmed,
       "en",
-      options.rate ?? 0.82,
-      options.pitch ?? 1.0,
+      options.rate ?? 0.9,
+      1.0,
       seqId,
       { onStart: options.onStart }
     );
@@ -635,8 +621,8 @@ export function speakVietnamese(
     const status = await speakSingleStep(
       trimmed,
       "vi",
-      options.rate ?? 0.92,
-      options.pitch ?? 1.0,
+      1.0,
+      1.0,
       seqId,
       { onStart: options.onStart }
     );
@@ -650,14 +636,18 @@ export function speakVietnamese(
 }
 
 function getDefaultStepPauseMs(current: SpeechStep, next: SpeechStep): number {
+  const slowBoost =
+    typeof current.rate === "number" && current.rate < 0.86 ? 1.2 : 1.0;
+
   if (typeof current.pauseAfterMs === "number") {
-    return Math.max(0, current.pauseAfterMs);
+    return Math.round(Math.max(0, current.pauseAfterMs) * slowBoost);
   }
   // Natural breathing pauses tailored for young children:
-  if (current.lang === "en" && next.lang === "vi") return 600;
-  if (current.lang === "vi" && next.lang === "en") return 650;
-  if (current.lang === "en" && next.lang === "en") return 750;
-  return 550;
+  let base = 550;
+  if (current.lang === "en" && next.lang === "vi") base = 600;
+  else if (current.lang === "vi" && next.lang === "en") base = 650;
+  else if (current.lang === "en" && next.lang === "en") base = 750;
+  return Math.round(base * slowBoost);
 }
 
 export function speakSequence(
@@ -687,8 +677,8 @@ export function speakSequence(
       const status = await speakSingleStep(
         trimmed,
         step.lang,
-        step.rate ?? (step.lang === "vi" ? 0.92 : 0.82),
-        step.pitch ?? 1.0,
+        step.lang === "vi" ? 1.0 : step.rate ?? 0.9,
+        1.0,
         seqId,
         { onStart: () => callbacks.onStepStart?.(idx) }
       );
