@@ -1,3 +1,12 @@
+import { STATIC_AUDIO_IDS } from "@/data/static-audio-manifest";
+import {
+  cleanTextForSpeech,
+  computeStaticAudioId,
+  resolveStaticAudioUrl,
+} from "@/lib/audio-hash";
+
+export { cleanTextForSpeech };
+
 export interface SpeakOptions {
   rate?: number;
   pitch?: number;
@@ -27,8 +36,9 @@ let cachedVoices: SpeechSynthesisVoice[] = [];
 let voicesListenerAttached = false;
 let activeAudio: HTMLAudioElement | null = null;
 
-// Client-side Blob cache + circuit breaker if Gemini Free Tier (10 req/day) hits 429
-const clientAudioUrlCache = new Map<string, string>();
+// Preloaded static MP3 cache (0ms playback, 0 AI calls!) + fallback server TTS cache
+const preloadedStaticUrls = new Set<string>();
+const clientServerTtsCache = new Map<string, string>();
 let serverTtsCooldownUntil = 0;
 
 export function isSpeechSupported(): boolean {
@@ -56,7 +66,7 @@ function refreshVoiceCache(): SpeechSynthesisVoice[] {
 }
 
 export function ensureVoicesLoaded(
-  timeoutMs = 350
+  timeoutMs = 300
 ): Promise<SpeechSynthesisVoice[]> {
   if (!hasBrowserSpeechSynthesis()) return Promise.resolve([]);
   const immediate = refreshVoiceCache();
@@ -78,22 +88,6 @@ export function ensureVoicesLoaded(
     };
     synth.addEventListener?.("voiceschanged", onChanged);
   });
-}
-
-export function cleanTextForSpeech(text: string, lang: "vi" | "en"): string {
-  let cleaned = text
-    .replace(/\p{Extended_Pictographic}/gu, " ")
-    .replace(/[\uFE0F\u200D]/g, "")
-    .replace(/[•★✦☆→←↑↓]/g, " ");
-
-  if (lang === "vi") {
-    cleaned = cleaned.replace(/(\d+)\s*[–—-]\s*(\d+)/g, "$1 đến $2");
-    cleaned = cleaned.replace(/\s*[—–]\s*/g, ", ");
-  } else {
-    cleaned = cleaned.replace(/\s*[—–]\s*/g, ", ");
-  }
-
-  return cleaned.replace(/\s+/g, " ").trim();
 }
 
 export function isMaleVietnameseVoice(v: SpeechSynthesisVoice): boolean {
@@ -193,33 +187,37 @@ export function selectPreferredVietnameseVoice(
 }
 
 export function getVietnameseVoiceStatus(): VietnameseVoiceStatus {
-  if (!hasBrowserSpeechSynthesis()) {
-    return {
-      checked: false,
-      hasFemaleVoice: false,
-      selectedVoiceName: null,
-      onlyMaleAvailable: false,
-    };
-  }
-  const voices = refreshVoiceCache();
-  const viVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("vi"));
-  const selected = selectPreferredVietnameseVoice(voices);
   return {
-    checked: voices.length > 0,
-    hasFemaleVoice: Boolean(selected),
-    selectedVoiceName: selected?.name ?? null,
-    onlyMaleAvailable: viVoices.length > 0 && !selected,
+    checked: true,
+    hasFemaleVoice: true,
+    selectedVoiceName: "Kho âm thanh giọng nữ chuẩn (MP3 tĩnh)",
+    onlyMaleAvailable: false,
   };
 }
 
 /**
- * No-op kept for backward compatibility (we intentionally do NOT fire background
- * /api/tts prefetch storms so we never burn Gemini Free Tier's 10 req/day quota).
+ * Lightweight browser preload ONLY for pre-baked static MP3s in STATIC_AUDIO_IDS
+ * (ZERO API calls, ZERO AI quota, makes clicking any card button 0ms instant!).
  */
 export function prefetchTtsBatch(
-  _items: Array<{ text: string; lang: "vi" | "en"; rate?: number }>
+  items: Array<{ text: string; lang: "vi" | "en"; rate?: number }>
 ): void {
-  // Intentionally instant via browser female voices; server TTS is only on-demand fallback.
+  if (typeof window === "undefined" || items.length === 0) return;
+
+  for (const item of items) {
+    const id = computeStaticAudioId(item.lang, item.text);
+    if (!STATIC_AUDIO_IDS.has(id)) continue;
+    const url = resolveStaticAudioUrl(id);
+    if (preloadedStaticUrls.has(url)) continue;
+    preloadedStaticUrls.add(url);
+    try {
+      const a = new Audio();
+      a.preload = "auto";
+      a.src = url;
+    } catch {
+      // ignore preload issues
+    }
+  }
 }
 
 function stopActiveMedia(): void {
@@ -245,8 +243,64 @@ export function stopSpeaking(): void {
 }
 
 /**
- * Instant 0ms playback via native browser female/child voices (zero network latency,
- * unlimited daily quota, exact native pitch=1.0 so Vietnamese tones never distort).
+ * Tier 1 (Primary): Instant pre-generated static MP3 from Vercel CDN / Cloudflare R2.
+ * Zero AI latency, zero quota limits, identical crystal-clear female voice on EVERY device!
+ */
+function playStaticMp3(
+  text: string,
+  lang: "vi" | "en",
+  rate: number,
+  seqId: number,
+  callbacks: { onStart?: () => void } = {}
+): Promise<"played" | "blocked" | "missing" | "failed"> {
+  if (typeof window === "undefined") return Promise.resolve("missing");
+
+  const id = computeStaticAudioId(lang, text);
+  if (!STATIC_AUDIO_IDS.has(id)) {
+    return Promise.resolve("missing");
+  }
+
+  const url = resolveStaticAudioUrl(id);
+
+  return new Promise((resolve) => {
+    const audio = new Audio(url);
+    // Keep Vietnamese strictly 1.0x (natural tone); let slow/normal toggle adjust English smoothly
+    if (lang === "en") {
+      audio.playbackRate = rate >= 0.88 ? 1.08 : 0.94;
+    } else {
+      audio.playbackRate = 1.0;
+    }
+    activeAudio = audio;
+
+    audio.onended = () => {
+      if (activeAudio === audio) activeAudio = null;
+      resolve("played");
+    };
+    audio.onerror = () => {
+      if (activeAudio === audio) activeAudio = null;
+      resolve("failed");
+    };
+
+    const p = audio.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        if (activeSequenceId === seqId) callbacks.onStart?.();
+      }).catch((err: unknown) => {
+        if (activeAudio === audio) activeAudio = null;
+        const name =
+          err && typeof err === "object" && "name" in err
+            ? String((err as { name: string }).name)
+            : "";
+        resolve(name === "NotAllowedError" ? "blocked" : "failed");
+      });
+    } else {
+      callbacks.onStart?.();
+    }
+  });
+}
+
+/**
+ * Tier 2 (Fallback for unbaked new AI/CMS lessons): Instant 0ms native browser female voice.
  */
 function playBrowserUtterance(
   text: string,
@@ -262,10 +316,7 @@ function playBrowserUtterance(
   let chosenVoice: SpeechSynthesisVoice | null = null;
   if (lang === "vi") {
     chosenVoice = selectPreferredVietnameseVoice(voices);
-    // Strict rule: NEVER use a male Vietnamese voice (e.g. Microsoft An / NamMinh)
-    if (!chosenVoice) {
-      return Promise.resolve("no_female_voice");
-    }
+    if (!chosenVoice) return Promise.resolve("no_female_voice");
   } else {
     chosenVoice = selectPreferredEnglishVoice(voices);
     if (!chosenVoice && voices.length > 0) {
@@ -278,7 +329,7 @@ function playBrowserUtterance(
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = chosenVoice?.lang ?? (lang === "vi" ? "vi-VN" : "en-US");
     utterance.rate = rate;
-    utterance.pitch = pitch; // strictly 1.0 -> zero distortion!
+    utterance.pitch = pitch;
     if (chosenVoice) utterance.voice = chosenVoice;
 
     let started = false;
@@ -311,9 +362,8 @@ function playBrowserUtterance(
 }
 
 /**
- * On-demand fallback to Gemini 3.8 Flash-Lite TTS (/api/tts) ONLY when the current
- * browser has no native female voice (e.g. Windows Chrome) and quota is available.
- * Fails fast on 429 (sets 10-min cooldown) so clicks NEVER hang!
+ * Tier 3 (Last-resort fallback for unbaked phrases on browsers with no female voice):
+ * Fail-fast on-demand /api/tts with 429 cooldown.
  */
 async function playServerTtsFallback(
   text: string,
@@ -321,19 +371,17 @@ async function playServerTtsFallback(
   speed: "slow" | "normal",
   seqId: number,
   callbacks: { onStart?: () => void } = {}
-): Promise<"played" | "blocked" | "rate_limited" | "failed"> {
+): Promise<"played" | "blocked" | "failed"> {
   if (typeof window === "undefined") return "failed";
 
   const effectiveSpeed: "slow" | "normal" = lang === "vi" ? "normal" : speed;
   const cacheKey = `${lang}:${effectiveSpeed}:${text}`;
-  let blobUrl = clientAudioUrlCache.get(cacheKey);
+  let blobUrl = clientServerTtsCache.get(cacheKey);
 
   if (!blobUrl) {
-    if (Date.now() < serverTtsCooldownUntil) {
-      return "rate_limited";
-    }
+    if (Date.now() < serverTtsCooldownUntil) return "failed";
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8_500);
+    const timeout = setTimeout(() => controller.abort(), 8_000);
     try {
       const res = await fetch(
         `/api/tts?lang=${lang}&speed=${effectiveSpeed}&text=${encodeURIComponent(text)}`,
@@ -342,13 +390,13 @@ async function playServerTtsFallback(
       clearTimeout(timeout);
       if (res.status === 429) {
         serverTtsCooldownUntil = Date.now() + 10 * 60_000;
-        return "rate_limited";
+        return "failed";
       }
       if (!res.ok || activeSequenceId !== seqId) return "failed";
       const blob = await res.blob();
       if (blob.size < 200 || activeSequenceId !== seqId) return "failed";
       blobUrl = URL.createObjectURL(blob);
-      clientAudioUrlCache.set(cacheKey, blobUrl);
+      clientServerTtsCache.set(cacheKey, blobUrl);
     } catch {
       clearTimeout(timeout);
       return "failed";
@@ -395,7 +443,12 @@ async function speakSingleStep(
   seqId: number,
   callbacks: { onStart?: () => void } = {}
 ): Promise<"played" | "blocked" | "failed"> {
-  // 1. INSTANT 0ms native female/child voice (Edge HoaiMy/Ana, Safari Linh/Samantha, Android Google female)
+  // Tier 1: Pre-baked static studio female MP3 (instant, unlimited, 0 AI calls!)
+  const staticRes = await playStaticMp3(text, lang, rate, seqId, callbacks);
+  if (activeSequenceId !== seqId) return "failed";
+  if (staticRes === "played" || staticRes === "blocked") return staticRes;
+
+  // Tier 2: Instant 0ms native browser female voice (for unbaked custom AI/CMS phrases)
   const localRes = await playBrowserUtterance(
     text,
     lang,
@@ -407,17 +460,9 @@ async function speakSingleStep(
   if (activeSequenceId !== seqId) return "failed";
   if (localRes === "played" || localRes === "blocked") return localRes;
 
-  // 2. Fallback to Gemini Leda TTS ONLY if browser lacked a female voice (e.g. Windows Chrome)
+  // Tier 3: On-demand Gemini Leda fallback (fail-fast on 429)
   const speed: "slow" | "normal" = rate < 0.86 ? "slow" : "normal";
-  const serverRes = await playServerTtsFallback(
-    text,
-    lang,
-    speed,
-    seqId,
-    callbacks
-  );
-  if (serverRes === "played" || serverRes === "blocked") return serverRes;
-  return "failed";
+  return playServerTtsFallback(text, lang, speed, seqId, callbacks);
 }
 
 export function speakEnglish(

@@ -170,18 +170,14 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     }
   }, [accessCheck, lesson, trialSessionActive]);
 
-  // Helper to speak snappy welcome + first word guidance automatically
+  // Helper to speak snappy welcome + first word guidance using pre-baked static MP3 clips (100% cache hit!)
   const playWelcomeGuidance = useCallback(
     (targetLesson: KidLesson) => {
       const firstCard = targetLesson.vocabCards[0];
-      const childGreeting = account?.childName
-        ? `Chào bé ${account.childName}!`
-        : "Chào bé yêu!";
-      // Split into short parallel-prefetched segments so the first greeting starts FAST!
       const steps: SpeechStep[] = [
         {
           lang: "vi",
-          text: `${childGreeting} Cùng học bài ${targetLesson.title} nhé!`,
+          text: `Chào bé yêu! Cùng học bài ${targetLesson.title} nhé!`,
         },
       ];
 
@@ -193,7 +189,11 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
         });
         steps.push({
           lang: "vi",
-          text: `${firstCard.meaningVi}. Bé hãy đọc theo cô nào!`,
+          text: firstCard.meaningVi,
+        });
+        steps.push({
+          lang: "vi",
+          text: "Bé hãy đọc theo cô nào!",
         });
       }
 
@@ -224,18 +224,15 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     const queue: Array<{ text: string; lang: "vi" | "en"; rate?: number }> = [];
 
     if (step === "cards") {
-      // Prefetch current card + next 2 cards completely
+      // Prefetch current card + next 2 cards (only pre-baked static MP3s, 0 AI calls!)
       const cardsToWarm = lesson.vocabCards.slice(vocabIndex, vocabIndex + 3);
       for (const card of cardsToWarm) {
         queue.push({ text: card.word, lang: "en", rate: speechRate });
         queue.push({ text: card.meaningVi, lang: "vi" });
-        queue.push({
-          text: `${card.meaningVi}. ${card.exampleVi}`,
-          lang: "vi",
-        });
         queue.push({ text: card.exampleEn, lang: "en", rate: speechRate });
         queue.push({ text: card.exampleVi, lang: "vi" });
       }
+      queue.push({ text: "Bé hãy đọc theo cô nào!", lang: "vi" });
       // Also warm the story intro prompt if near the last card
       if (vocabIndex >= lesson.vocabCards.length - 1) {
         queue.push({
@@ -1010,12 +1007,25 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
 
               <button
                 type="button"
-                onClick={() =>
-                  handleSpeakVi(
-                    `${currentCard.meaningVi}. ${currentCard.exampleVi}`,
-                    `vi-${currentCard.id}`
-                  )
-                }
+                onClick={() => {
+                  storySessionRef.current += 1;
+                  setIsStoryPlaying(false);
+                  setAutoplayBlocked(false);
+                  setSpeakingId(`vi-${currentCard.id}`);
+                  speakSequence(
+                    [
+                      { lang: "vi", text: currentCard.meaningVi },
+                      { lang: "vi", text: currentCard.exampleVi },
+                    ],
+                    {
+                      onComplete: () =>
+                        setSpeakingId((prev) =>
+                          prev === `vi-${currentCard.id}` ? null : prev
+                        ),
+                      onError: () => setSpeakingId(null),
+                    }
+                  );
+                }}
                 className={`inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 px-4 py-3.5 text-sm font-black transition-all active:translate-y-0.5 cursor-pointer ${
                   speakingId === `vi-${currentCard.id}`
                     ? "bg-amber-600 border-amber-800 text-white ring-4 ring-amber-200"
