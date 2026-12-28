@@ -20,6 +20,7 @@ import {
   Volume2,
   Wand2,
 } from "lucide-react";
+import { FacebookCommunitySection } from "@/components/FacebookCommunityButton";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
 import {
@@ -1010,6 +1011,11 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
           </Link>
         </section>
       )}
+
+      {/* ==================================================================== */}
+      {/* 6. FACEBOOK COMMUNITY BANNER (FOR ALL PARENTS & LEARNERS)            */}
+      {/* ==================================================================== */}
+      <FacebookCommunitySection />
     </div>
   );
 }

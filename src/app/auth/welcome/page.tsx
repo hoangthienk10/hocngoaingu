@@ -11,6 +11,10 @@ import {
   Star,
   UserCircle2,
 } from "lucide-react";
+import {
+  FACEBOOK_COMMUNITY_URL,
+  FacebookIcon,
+} from "@/components/FacebookCommunityButton";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { KID_STAGE_META, MASCOT_META } from "@/types/kids";
 
@@ -152,6 +156,19 @@ export default function RegistrationWelcomePage() {
             <UserCircle2 className="h-4 w-4" />
             <span>Góc của bé</span>
           </Link>
+        </div>
+
+        {/* Invite parents to join Facebook community right after signup */}
+        <div className="pt-1">
+          <a
+            href={FACEBOOK_COMMUNITY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#1877F2]/10 dark:bg-blue-950/60 border border-[#1877F2]/25 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-[#1877F2] dark:text-blue-300 hover:bg-[#1877F2] hover:text-white transition-all"
+          >
+            <FacebookIcon className="h-4 w-4" />
+            <span>Tham gia Cộng đồng Phụ huynh Tiếng anh cho bé trên Facebook</span>
+          </a>
         </div>
       </div>
     </div>

@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Nunito } from "next/font/google";
+import {
+  FACEBOOK_COMMUNITY_URL,
+  FacebookIcon,
+} from "@/components/FacebookCommunityButton";
 import { FloatingAnnouncementBanner } from "@/components/FloatingAnnouncementBanner";
 import { KidsHeader } from "@/components/KidsHeader";
 import { KidsAuthProvider } from "@/context/KidsAuthContext";
@@ -67,6 +71,15 @@ export default function RootLayout({
                   >
                     Đăng ký tài khoản
                   </Link>
+                  <a
+                    href={FACEBOOK_COMMUNITY_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#1877F2] px-3.5 py-1.5 text-xs font-black text-white shadow-xs hover:bg-[#1464cf] transition-colors"
+                  >
+                    <FacebookIcon className="h-3.5 w-3.5" />
+                    <span>Cộng đồng Facebook</span>
+                  </a>
                 </div>
               </div>
             </footer>

@@ -17,6 +17,10 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
+import {
+  FACEBOOK_COMMUNITY_URL,
+  FacebookIcon,
+} from "@/components/FacebookCommunityButton";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
@@ -91,6 +95,17 @@ export function KidsHeader() {
                 </Link>
               );
             })}
+
+            {/* Facebook Community Link (desktop lg+ to keep header spacious) */}
+            <a
+              href={FACEBOOK_COMMUNITY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden lg:inline-flex items-center gap-1.5 rounded-2xl border-2 border-[#1877F2]/25 bg-[#1877F2]/10 dark:bg-blue-950/60 px-3.5 py-2 text-sm font-extrabold text-[#1877F2] dark:text-blue-300 hover:bg-[#1877F2] hover:text-white transition-all"
+            >
+              <FacebookIcon className="h-4 w-4" />
+              <span>Cộng đồng</span>
+            </a>
 
             {/* Admin link ONLY visible to role === "admin" */}
             {isAdmin && (
@@ -208,6 +223,17 @@ export function KidsHeader() {
               </Link>
             );
           })}
+
+          <a
+            href={FACEBOOK_COMMUNITY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center gap-2.5 rounded-2xl bg-[#1877F2]/10 dark:bg-blue-950/60 border border-[#1877F2]/25 px-4 py-3 text-sm font-extrabold text-[#1877F2] dark:text-blue-300 hover:bg-[#1877F2]/15"
+          >
+            <FacebookIcon className="h-4 w-4 shrink-0" />
+            <span>Tham gia Cộng đồng Facebook</span>
+          </a>
 
           {isAdmin && (
             <Link
