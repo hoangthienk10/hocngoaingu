@@ -25,6 +25,7 @@ import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
 import {
   ensureVoicesLoaded,
+  getVietnameseVoiceStatus,
   speakBilingual,
   speakEnglish,
   speakSequence,
@@ -55,9 +56,10 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     (isReady ? progress.aiLessons.find((l) => l.slug === slug) ?? null : null);
 
   const [step, setStep] = useState<"cards" | "story" | "game">("cards");
-  const [speechRate, setSpeechRate] = useState<0.74 | 0.9>(0.74);
+  const [speechRate, setSpeechRate] = useState<0.78 | 0.94>(0.78);
   const [autoGuideEnabled, setAutoGuideEnabled] = useState(true);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [onlyMaleViBrowser, setOnlyMaleViBrowser] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
 
   // Guest trial tracking (1 free trial lesson, then must register)
@@ -90,6 +92,10 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
   useEffect(() => {
     setGuestTrial(readGuestTrialState());
     setTrialStateLoaded(true);
+    void ensureVoicesLoaded(700).then(() => {
+      const status = getVietnameseVoiceStatus();
+      setOnlyMaleViBrowser(status.onlyMaleAvailable);
+    });
   }, []);
 
   const stopAllAudio = useCallback(() => {
@@ -580,7 +586,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
       steps.push({ lang: "en", text: line.en, rate: speechRate });
       stepLineMap.push(i);
       if (storyBilingual) {
-        steps.push({ lang: "vi", text: line.vi, rate: 0.94 });
+        steps.push({ lang: "vi", text: line.vi, rate: 0.98 });
         stepLineMap.push(i);
       }
     }
@@ -701,9 +707,9 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
           <div className="inline-flex items-center gap-1 rounded-2xl border-2 border-sky-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1">
             <button
               type="button"
-              onClick={() => setSpeechRate(0.74)}
+              onClick={() => setSpeechRate(0.78)}
               className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition-colors cursor-pointer ${
-                speechRate === 0.74
+                speechRate === 0.78
                   ? "bg-emerald-500 text-white"
                   : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               }`}
@@ -712,9 +718,9 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
             </button>
             <button
               type="button"
-              onClick={() => setSpeechRate(0.9)}
+              onClick={() => setSpeechRate(0.94)}
               className={`rounded-xl px-2.5 py-1 text-xs font-extrabold transition-colors cursor-pointer ${
-                speechRate === 0.9
+                speechRate === 0.94
                   ? "bg-sky-500 text-white"
                   : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               }`}
@@ -724,6 +730,16 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
           </div>
         </div>
       </div>
+
+      {/* Notice ONLY when browser exposes zero female Vietnamese voices (so male voice is blocked) */}
+      {onlyMaleViBrowser && (
+        <div className="rounded-2xl border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/40 px-4 py-2.5 text-xs font-bold text-amber-900 dark:text-amber-200">
+          💡 Trình duyệt hiện tại chỉ có giọng nam Tiếng Việt nên hệ thống đã tự
+          ẩn giọng nam. Phụ huynh mở bằng <strong>Microsoft Edge</strong>,{" "}
+          <strong>Safari</strong> hoặc <strong>Chrome trên điện thoại</strong>{" "}
+          để nghe giọng nữ Tiếng Việt tự nhiên nhất nhé!
+        </div>
+      )}
 
       {/* Autoplay Fallback Banner (Only shown if mobile browser paused initial auto-speech) */}
       {autoplayBlocked && (
