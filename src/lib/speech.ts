@@ -248,12 +248,13 @@ export function stopSpeaking(): void {
 async function playServerTts(
   text: string,
   lang: "vi" | "en",
+  speed: "slow" | "normal",
   seqId: number,
   callbacks: { onStart?: () => void } = {}
 ): Promise<"played" | "blocked" | "failed"> {
   if (typeof window === "undefined") return "failed";
 
-  const cacheKey = `${lang}:${text}`;
+  const cacheKey = `${lang}:${speed}:${text}`;
   let blobUrl = clientAudioUrlCache.get(cacheKey);
 
   if (!blobUrl) {
@@ -262,7 +263,7 @@ async function playServerTts(
     const timeout = setTimeout(() => controller.abort(), 12_000);
 
     try {
-      const url = `/api/tts?lang=${lang}&text=${encodeURIComponent(text)}`;
+      const url = `/api/tts?lang=${lang}&speed=${speed}&text=${encodeURIComponent(text)}`;
       const res = await fetch(url, { signal: controller.signal });
       clearTimeout(timeout);
       if (activeSequenceId !== seqId) return "failed";
@@ -411,28 +412,30 @@ export function speakEnglish(
   void (async () => {
     const rate = options.rate ?? 0.84;
     const pitch = options.pitch ?? 1.0;
+    const speed: "slow" | "normal" = rate < 0.86 ? "slow" : "normal";
 
-    // Prefer instant browser female/child English voice; fall back to /api/tts if needed
-    const res = await playBrowserUtterance(trimmed, "en", rate, pitch, seqId, {
+    // Primary for English: Same warm, studio-clear Gemini Neural Female Voice (Leda)!
+    const serverRes = await playServerTts(trimmed, "en", speed, seqId, {
       onStart: options.onStart,
     });
     if (activeSequenceId !== seqId) return;
 
-    if (res === "played") {
+    if (serverRes === "played") {
       options.onEnd?.();
       return;
     }
-    if (res === "blocked") {
+    if (serverRes === "blocked") {
       options.onBlocked?.();
       return;
     }
 
-    const serverRes = await playServerTts(trimmed, "en", seqId, {
+    // Fallback: instant browser female/child English voice if server TTS is unreachable
+    const res = await playBrowserUtterance(trimmed, "en", rate, pitch, seqId, {
       onStart: options.onStart,
     });
     if (activeSequenceId !== seqId) return;
-    if (serverRes === "played") options.onEnd?.();
-    else if (serverRes === "blocked") options.onBlocked?.();
+    if (res === "played") options.onEnd?.();
+    else if (res === "blocked") options.onBlocked?.();
     else options.onError?.();
   })();
 
@@ -456,7 +459,7 @@ export function speakVietnamese(
 
   void (async () => {
     // Primary for Vietnamese: Studio-clear Gemini Neural Female Voice (works on 100% of browsers!)
-    const serverRes = await playServerTts(trimmed, "vi", seqId, {
+    const serverRes = await playServerTts(trimmed, "vi", "normal", seqId, {
       onStart: options.onStart,
     });
     if (activeSequenceId !== seqId) return;
@@ -514,7 +517,7 @@ export function speakSequence(
 
       let status: "played" | "blocked" | "failed";
       if (step.lang === "vi") {
-        status = await playServerTts(trimmed, "vi", seqId, {
+        status = await playServerTts(trimmed, "vi", "normal", seqId, {
           onStart: () => callbacks.onStepStart?.(idx),
         });
         if (activeSequenceId !== seqId) return;
@@ -529,19 +532,21 @@ export function speakSequence(
           );
         }
       } else {
-        status = await playBrowserUtterance(
-          trimmed,
-          "en",
-          step.rate ?? 0.84,
-          step.pitch ?? 1.0,
-          seqId,
-          { onStart: () => callbacks.onStepStart?.(idx) }
-        );
+        const speed: "slow" | "normal" =
+          (step.rate ?? 0.84) < 0.86 ? "slow" : "normal";
+        status = await playServerTts(trimmed, "en", speed, seqId, {
+          onStart: () => callbacks.onStepStart?.(idx),
+        });
         if (activeSequenceId !== seqId) return;
         if (status === "failed") {
-          status = await playServerTts(trimmed, "en", seqId, {
-            onStart: () => callbacks.onStepStart?.(idx),
-          });
+          status = await playBrowserUtterance(
+            trimmed,
+            "en",
+            step.rate ?? 0.84,
+            step.pitch ?? 1.0,
+            seqId,
+            { onStart: () => callbacks.onStepStart?.(idx) }
+          );
         }
       }
 

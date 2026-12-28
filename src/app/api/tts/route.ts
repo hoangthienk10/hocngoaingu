@@ -32,6 +32,7 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const langParam = searchParams.get("lang") === "en" ? "en" : "vi";
+    const speedParam = searchParams.get("speed") === "normal" ? "normal" : "slow";
     const rawText = (searchParams.get("text") ?? "").trim();
 
     const text = sanitizeTtsText(rawText, langParam).slice(0, 360);
@@ -42,7 +43,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const cacheKey = `${langParam}:${text}`;
+    const cacheKey = `${langParam}:${speedParam}:${text}`;
     const cached = AUDIO_CACHE.get(cacheKey);
     if (cached) {
       return new NextResponse(new Uint8Array(cached.data), {
@@ -77,7 +78,9 @@ export async function GET(request: Request) {
     const style =
       langParam === "vi"
         ? "warm, sweet, clear young Vietnamese female teacher speaking gently and cheerfully to young children"
-        : "warm, clear, slow, friendly young female English teacher speaking gently to young children";
+        : speedParam === "slow"
+        ? "warm, sweet, crystal-clear young female English teacher pronouncing slowly and distinctly for young children learning English"
+        : "warm, sweet, clear young female English teacher speaking naturally and cheerfully to young children";
 
     const interaction = await ai.interactions.create({
       model: "gemini-3.8-flash-lite-tts",
