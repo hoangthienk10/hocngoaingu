@@ -131,11 +131,13 @@ export function AdminLessonsTab({ onFeedback }: AdminLessonsTabProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "draft", topic: cleaned, stage }),
       });
-      const data = (await res.json()) as {
-        ok: boolean;
-        draft?: KidLesson;
-        error?: string;
-      };
+      const rawText = await res.text();
+      let data: { ok?: boolean; draft?: KidLesson; error?: string } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = { ok: false, error: `Máy chủ phản hồi lỗi (HTTP ${res.status}). Vui lòng thử lại.` };
+      }
       if (!res.ok || !data.ok || !data.draft) {
         onFeedback({
           type: "error",
