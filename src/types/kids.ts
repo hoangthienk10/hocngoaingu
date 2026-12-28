@@ -80,6 +80,38 @@ export interface KidLesson {
   createdAt?: string;
 }
 
+export interface KidLessonSummary {
+  slug: string;
+  title: string;
+  englishTitle: string;
+  stage: KidStage;
+  topic: string;
+  iconEmoji: string;
+  themeColor: KidLesson["themeColor"];
+  durationMinutes: number;
+  vocabCount: number;
+  aiTeacherIntro: string;
+  aiGenerated?: boolean;
+  aiSource?: "gemini" | "local-ai";
+}
+
+export function toKidLessonSummary(lesson: KidLesson): KidLessonSummary {
+  return {
+    slug: lesson.slug,
+    title: lesson.title,
+    englishTitle: lesson.englishTitle,
+    stage: lesson.stage,
+    topic: lesson.topic,
+    iconEmoji: lesson.iconEmoji,
+    themeColor: lesson.themeColor,
+    durationMinutes: lesson.durationMinutes,
+    vocabCount: lesson.vocabCards?.length ?? 5,
+    aiTeacherIntro: lesson.aiTeacherIntro,
+    aiGenerated: lesson.aiGenerated,
+    aiSource: lesson.aiSource,
+  };
+}
+
 export interface KidProgressState {
   version: 3;
   starsByLesson: Record<string, number>;

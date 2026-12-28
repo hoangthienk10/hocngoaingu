@@ -8,6 +8,8 @@ import {
   BookOpen,
   BookOpenCheck,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   ExternalLink,
   Gift,
@@ -16,6 +18,7 @@ import {
   Heart,
   Lock,
   Megaphone,
+  Search,
   Shield,
   ShieldCheck,
   Sparkles,
@@ -24,6 +27,7 @@ import {
   Users,
   Volume2,
   Wand2,
+  X,
 } from "lucide-react";
 import { FacebookCommunitySection } from "@/components/FacebookCommunityButton";
 import { useKidsAuth } from "@/context/KidsAuthContext";
@@ -42,13 +46,17 @@ import {
 import {
   KID_STAGE_META,
   MASCOT_META,
+  toKidLessonSummary,
   type KidLesson,
+  type KidLessonSummary,
   type KidStage,
 } from "@/types/kids";
 
 interface KidsHomeClientProps {
-  baseLessons: KidLesson[];
+  baseLessons: KidLessonSummary[];
 }
+
+const LESSONS_PER_PAGE = 12;
 
 const AGE_GROUPS: KidStage[] = ["preschool", "primary_1_2", "primary_3_5"];
 
@@ -170,6 +178,14 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
   const [spotlightIdx, setSpotlightIdx] = useState(0);
   const [speakingSpotlight, setSpeakingSpotlight] = useState(false);
 
+  // Learner catalog filter, search, and pagination (for 100+ lessons per age)
+  const [selectedChapter, setSelectedChapter] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Admin inventory quick search across 300 lessons
+  const [adminSearch, setAdminSearch] = useState("");
+
   useEffect(() => {
     setGuestTrial(readGuestTrialState());
     const syncTrial = () => setGuestTrial(readGuestTrialState());
@@ -194,8 +210,11 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
   const accountStageMeta = KID_STAGE_META[accountStage];
   const mascot = account ? MASCOT_META[account.mascot] : MASCOT_META.bunny;
 
-  const allLessons = useMemo(
-    () => [...(isReady ? progress.aiLessons : []), ...baseLessons],
+  const allLessons = useMemo<KidLessonSummary[]>(
+    () => [
+      ...(isReady ? progress.aiLessons.map(toKidLessonSummary) : []),
+      ...baseLessons,
+    ],
     [baseLessons, isReady, progress.aiLessons]
   );
 
@@ -204,6 +223,54 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
     () => allLessons.filter((l) => l.stage === accountStage),
     [accountStage, allLessons]
   );
+
+  // Unique chapters in curriculum order for this child's age group
+  const myChapters = useMemo(() => {
+    const counts = new Map<string, { total: number; done: number }>();
+    for (const lesson of myAgeLessons) {
+      const key = lesson.topic || "Khám phá";
+      const cur = counts.get(key) ?? { total: 0, done: 0 };
+      cur.total += 1;
+      if (progress.completedSlugs.includes(lesson.slug)) {
+        cur.done += 1;
+      }
+      counts.set(key, cur);
+    }
+    return Array.from(counts.entries()).map(([name, stat]) => ({
+      name,
+      total: stat.total,
+      done: stat.done,
+    }));
+  }, [myAgeLessons, progress.completedSlugs]);
+
+  const filteredMyAgeLessons = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return myAgeLessons.filter((lesson) => {
+      if (selectedChapter !== "ALL" && lesson.topic !== selectedChapter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        lesson.title.toLowerCase().includes(q) ||
+        lesson.englishTitle.toLowerCase().includes(q) ||
+        lesson.topic.toLowerCase().includes(q)
+      );
+    });
+  }, [myAgeLessons, searchQuery, selectedChapter]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredMyAgeLessons.length / LESSONS_PER_PAGE)
+  );
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedMyAgeLessons = useMemo(() => {
+    const start = (safeCurrentPage - 1) * LESSONS_PER_PAGE;
+    return filteredMyAgeLessons.slice(start, start + LESSONS_PER_PAGE);
+  }, [filteredMyAgeLessons, safeCurrentPage]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedChapter, searchQuery, accountStage]);
 
   const myBaseAgeLessons = useMemo(
     () => baseLessons.filter((l) => l.stage === accountStage),
@@ -355,25 +422,56 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                 Kiểm duyệt kho nội dung đang hiển thị ({baseLessons.length} bài)
               </h2>
               <p className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400">
-                Tổng quan danh mục bài học theo 3 độ tuổi — bấm Xem để kiểm tra
-                nội dung và giọng đọc.
+                Tổng quan danh mục bài học theo 3 độ tuổi — gõ từ khóa để tìm
+                nhanh hoặc bấm Xem để kiểm tra nội dung &amp; giọng đọc.
               </p>
             </div>
-            <Link
-              href="/admin?tab=lessons"
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-4 py-2.5 text-xs sm:text-sm font-black text-white hover:bg-emerald-600"
-            >
-              <BookOpenCheck className="h-4 w-4" />
-              <span>Thêm bài học mới</span>
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={adminSearch}
+                  onChange={(e) => setAdminSearch(e.target.value)}
+                  placeholder="Tìm nhanh bài học..."
+                  className="w-52 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-8 py-2 text-xs font-bold text-slate-800 dark:text-white focus:border-violet-400 focus:outline-none"
+                />
+                {adminSearch && (
+                  <button
+                    type="button"
+                    aria-label="Xóa tìm kiếm"
+                    onClick={() => setAdminSearch("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              <Link
+                href="/admin?tab=lessons"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-4 py-2.5 text-xs sm:text-sm font-black text-white hover:bg-emerald-600"
+              >
+                <BookOpenCheck className="h-4 w-4" />
+                <span>Thêm bài học mới</span>
+              </Link>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {AGE_GROUPS.map((stageKey) => {
               const meta = KID_STAGE_META[stageKey];
-              const stageItems = baseLessons.filter(
+              const q = adminSearch.trim().toLowerCase();
+              const allStageItems = baseLessons.filter(
                 (l) => l.stage === stageKey
               );
+              const stageItems = q
+                ? allStageItems.filter(
+                    (l) =>
+                      l.title.toLowerCase().includes(q) ||
+                      l.englishTitle.toLowerCase().includes(q) ||
+                      l.topic.toLowerCase().includes(q)
+                  )
+                : allStageItems;
               return (
                 <div
                   key={stageKey}
@@ -386,11 +484,13 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                     <span
                       className={`rounded-full border px-2.5 py-0.5 text-[11px] font-black ${meta.badgeClass}`}
                     >
-                      {stageItems.length} bài
+                      {q
+                        ? `${stageItems.length}/${allStageItems.length} bài`
+                        : `${allStageItems.length} bài`}
                     </span>
                   </div>
 
-                  <ul className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                  <ul className="space-y-2 max-h-96 overflow-y-auto pr-1">
                     {stageItems.map((lesson, idx) => (
                       <li
                         key={lesson.slug}
@@ -400,9 +500,14 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                           <span className="text-base shrink-0">
                             {lesson.iconEmoji}
                           </span>
-                          <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
-                            {idx + 1}. {lesson.title}
-                          </span>
+                          <div className="min-w-0">
+                            <p className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                              {idx + 1}. {lesson.title}
+                            </p>
+                            <p className="text-[10px] font-semibold text-slate-400 truncate">
+                              {lesson.topic}
+                            </p>
+                          </div>
                         </div>
                         <Link
                           href={`/bai-hoc/${lesson.slug}`}
@@ -413,6 +518,11 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                         </Link>
                       </li>
                     ))}
+                    {stageItems.length === 0 && (
+                      <li className="py-6 text-center text-xs font-bold text-slate-400">
+                        Không tìm thấy bài phù hợp.
+                      </li>
+                    )}
                   </ul>
                 </div>
               );
@@ -658,7 +768,7 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
       {/* 2A. IF LOGGED IN: STRICT AGE-PERSONALIZED LESSONS FOR THIS CHILD     */}
       {/* ==================================================================== */}
       {isLoggedIn && account && (
-        <section id="bai-hoc-cua-be" className="space-y-6">
+        <section id="bai-hoc-cua-be" className="scroll-mt-24 space-y-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="space-y-1.5">
               <span
@@ -668,110 +778,296 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                 {accountStageMeta.label}
               </span>
               <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-                Kho bài học riêng của {account.childName}
+                Kho bài học riêng của {account.childName} ({myAgeLessons.length}{" "}
+                bài)
               </h2>
               <p className="text-sm font-semibold text-slate-600 dark:text-slate-400">
-                Bé chỉ học các bài được thiết kế riêng cho độ tuổi{" "}
+                Chia thành {myChapters.length} chặng chủ đề chuẩn cho độ tuổi{" "}
                 <strong>{accountStageMeta.ageRange}</strong> — tập trung, đúng
                 sức và không bị lẫn sang độ tuổi khác.
               </p>
             </div>
 
-            <div className="flex items-center gap-3 rounded-2xl border-2 border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/40 px-4 py-2.5 text-xs sm:text-sm font-black text-emerald-800 dark:text-emerald-300">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span>
-                Hoàn thành: {completedMyBaseCount}/{myBaseAgeLessons.length} bài
-                chính ({myAgeLessons.length} tổng bài)
-              </span>
+            <div className="space-y-1.5 min-w-[230px] rounded-2xl border-2 border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/40 px-4 py-2.5">
+              <div className="flex items-center justify-between gap-3 text-xs sm:text-sm font-black text-emerald-800 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  Tiến độ: {completedMyBaseCount}/{myBaseAgeLessons.length} bài
+                </span>
+                <span>
+                  {myBaseAgeLessons.length > 0
+                    ? Math.round(
+                        (completedMyBaseCount / myBaseAgeLessons.length) * 100
+                      )
+                    : 0}
+                  %
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-emerald-200/70 dark:bg-emerald-900/60">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                  style={{
+                    width: `${
+                      myBaseAgeLessons.length > 0
+                        ? Math.min(
+                            100,
+                            Math.round(
+                              (completedMyBaseCount /
+                                myBaseAgeLessons.length) *
+                                100
+                            )
+                          )
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {myAgeLessons.map((lesson) => {
-              const style =
-                LESSON_THEME_STYLES[lesson.themeColor] ??
-                LESSON_THEME_STYLES.sky;
-              const stageInfo = KID_STAGE_META[lesson.stage];
-              const earnedStars = isReady
-                ? progress.starsByLesson[lesson.slug] ?? 0
-                : 0;
+          {/* Search & 10-Chapter Filter Bar */}
+          <div className="rounded-3xl border-2 border-amber-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="relative flex-1 max-w-md">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm bài học theo tên hoặc chủ đề (VD: động vật, màu sắc)..."
+                  className="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 pl-10 pr-9 py-2.5 text-sm font-bold text-slate-900 dark:text-white focus:border-sky-400 focus:outline-none"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    aria-label="Xóa từ khóa"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
 
-              return (
-                <article
-                  key={lesson.slug}
-                  className={`flex flex-col justify-between rounded-3xl border-2 p-6 shadow-xs transition-all hover:-translate-y-1 hover:shadow-md ${style.card}`}
-                >
-                  <div className="space-y-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-50 dark:bg-slate-800 border-2 border-amber-100 dark:border-slate-700 text-4xl">
-                        {lesson.iconEmoji}
-                      </div>
-                      <div className="flex flex-col items-end gap-1.5">
-                        <span
-                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${stageInfo.badgeClass}`}
-                        >
-                          {stageInfo.emoji} {stageInfo.shortLabel}
-                        </span>
-                        {lesson.aiGenerated && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2.5 py-0.5 text-[10px] font-black text-white">
-                            <Sparkles className="h-3 w-3" />
-                            Bài học AI
-                          </span>
-                        )}
-                      </div>
-                    </div>
+              <p className="text-xs sm:text-sm font-extrabold text-slate-500 dark:text-slate-400">
+                Tìm thấy{" "}
+                <span className="text-sky-600 dark:text-sky-400">
+                  {filteredMyAgeLessons.length}
+                </span>{" "}
+                bài học
+                {totalPages > 1
+                  ? ` • Trang ${safeCurrentPage}/${totalPages}`
+                  : ""}
+              </p>
+            </div>
 
-                    <div className="space-y-1">
-                      <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                        {lesson.englishTitle}
-                      </p>
-                      <h3 className="text-xl font-black text-slate-900 dark:text-white leading-snug">
-                        {lesson.title}
-                      </h3>
-                      <div className="flex items-center gap-3 pt-1 text-xs font-bold text-slate-500 dark:text-slate-400">
-                        <span>{lesson.vocabCards.length} từ (1 hình/1 từ)</span>
-                        <span>•</span>
-                        <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3.5 w-3.5" />
-                          {lesson.durationMinutes} phút
-                        </span>
-                      </div>
-                    </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedChapter("ALL")}
+                className={`rounded-full border-2 px-3.5 py-1.5 text-xs font-black transition-all cursor-pointer ${
+                  selectedChapter === "ALL"
+                    ? "border-sky-500 bg-sky-500 text-white shadow-xs"
+                    : "border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-sky-300"
+                }`}
+              >
+                Tất cả ({myAgeLessons.length})
+              </button>
 
-                    <div className="flex items-center justify-between rounded-2xl bg-amber-50/70 dark:bg-slate-800/80 border border-amber-100 dark:border-slate-700 px-3.5 py-2">
-                      <span className="text-xs font-extrabold text-amber-800 dark:text-amber-300">
-                        {earnedStars > 0
-                          ? `Bé đạt ${earnedStars}/3 sao`
-                          : "Sẵn sàng học"}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        {[1, 2, 3].map((n) => (
-                          <Star
-                            key={n}
-                            className={`h-5 w-5 ${
-                              n <= earnedStars
-                                ? "fill-amber-400 text-amber-500"
-                                : "text-slate-300 dark:text-slate-600"
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  <Link
-                    href={`/bai-hoc/${lesson.slug}`}
-                    className={`mt-5 w-full inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 px-5 py-3 text-sm font-black text-white active:translate-y-0.5 transition-all ${style.btn}`}
+              {myChapters.map((chap, idx) => {
+                const active = selectedChapter === chap.name;
+                return (
+                  <button
+                    key={chap.name}
+                    type="button"
+                    onClick={() => setSelectedChapter(chap.name)}
+                    className={`rounded-full border-2 px-3.5 py-1.5 text-xs font-black transition-all cursor-pointer ${
+                      active
+                        ? "border-sky-500 bg-sky-500 text-white shadow-xs"
+                        : "border-amber-200/80 dark:border-slate-700 bg-amber-50/50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-sky-300"
+                    }`}
                   >
                     <span>
-                      {earnedStars > 0 ? "Ôn lại bài này" : "Vào học ngay"}
+                      {idx + 1}. {chap.name}
+                    </span>{" "}
+                    <span
+                      className={
+                        active ? "text-sky-100" : "text-slate-400 dark:text-slate-400"
+                      }
+                    >
+                      ({chap.done}/{chap.total})
                     </span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </article>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          {paginatedMyAgeLessons.length === 0 ? (
+            <div className="rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-10 text-center space-y-3">
+              <p className="text-4xl">🔍</p>
+              <p className="text-base font-black text-slate-800 dark:text-white">
+                Chưa tìm thấy bài học nào khớp với &ldquo;{searchQuery}&rdquo;
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setSelectedChapter("ALL");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-5 py-2.5 text-sm font-black text-white hover:bg-sky-600 cursor-pointer"
+              >
+                Xem lại tất cả {myAgeLessons.length} bài học
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {paginatedMyAgeLessons.map((lesson) => {
+                const style =
+                  LESSON_THEME_STYLES[lesson.themeColor] ??
+                  LESSON_THEME_STYLES.sky;
+                const stageInfo = KID_STAGE_META[lesson.stage];
+                const earnedStars = isReady
+                  ? progress.starsByLesson[lesson.slug] ?? 0
+                  : 0;
+
+                return (
+                  <article
+                    key={lesson.slug}
+                    className={`flex flex-col justify-between rounded-3xl border-2 p-6 shadow-xs transition-all hover:-translate-y-1 hover:shadow-md ${style.card}`}
+                  >
+                    <div className="space-y-4">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-50 dark:bg-slate-800 border-2 border-amber-100 dark:border-slate-700 text-4xl">
+                          {lesson.iconEmoji}
+                        </div>
+                        <div className="flex flex-col items-end gap-1.5">
+                          <span
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${stageInfo.badgeClass}`}
+                          >
+                            {stageInfo.emoji} {stageInfo.shortLabel}
+                          </span>
+                          <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[10px] font-extrabold text-slate-600 dark:text-slate-300 max-w-[165px] truncate">
+                            {lesson.topic}
+                          </span>
+                          {lesson.aiGenerated && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-2.5 py-0.5 text-[10px] font-black text-white">
+                              <Sparkles className="h-3 w-3" />
+                              Bài học AI
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <p className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                          {lesson.englishTitle}
+                        </p>
+                        <h3 className="text-xl font-black text-slate-900 dark:text-white leading-snug">
+                          {lesson.title}
+                        </h3>
+                        <div className="flex items-center gap-3 pt-1 text-xs font-bold text-slate-500 dark:text-slate-400">
+                          <span>{lesson.vocabCount} từ (1 hình/1 từ)</span>
+                          <span>•</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="h-3.5 w-3.5" />
+                            {lesson.durationMinutes} phút
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between rounded-2xl bg-amber-50/70 dark:bg-slate-800/80 border border-amber-100 dark:border-slate-700 px-3.5 py-2">
+                        <span className="text-xs font-extrabold text-amber-800 dark:text-amber-300">
+                          {earnedStars > 0
+                            ? `Bé đạt ${earnedStars}/3 sao`
+                            : "Sẵn sàng học"}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {[1, 2, 3].map((n) => (
+                            <Star
+                              key={n}
+                              className={`h-5 w-5 ${
+                                n <= earnedStars
+                                  ? "fill-amber-400 text-amber-500"
+                                  : "text-slate-300 dark:text-slate-600"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+
+                    <Link
+                      href={`/bai-hoc/${lesson.slug}`}
+                      className={`mt-5 w-full inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 px-5 py-3 text-sm font-black text-white active:translate-y-0.5 transition-all ${style.btn}`}
+                    >
+                      <span>
+                        {earnedStars > 0 ? "Ôn lại bài này" : "Vào học ngay"}
+                      </span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Clean Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+              <button
+                type="button"
+                disabled={safeCurrentPage <= 1}
+                onClick={() => {
+                  setCurrentPage((p) => Math.max(1, p - 1));
+                  document
+                    .getElementById("bai-hoc-cua-be")
+                    ?.scrollIntoView({ behavior: "smooth" });
+                }}
+                className="inline-flex items-center gap-1 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs sm:text-sm font-black text-slate-700 dark:text-slate-200 hover:border-sky-400 disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span>Trang trước</span>
+              </button>
+
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                (pageNum) => (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    onClick={() => {
+                      setCurrentPage(pageNum);
+                      document
+                        .getElementById("bai-hoc-cua-be")
+                        ?.scrollIntoView({ behavior: "smooth" });
+                    }}
+                    className={`h-9 min-w-[36px] rounded-xl border-2 px-2.5 text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                      pageNum === safeCurrentPage
+                        ? "border-sky-500 bg-sky-500 text-white shadow-xs"
+                        : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-sky-300"
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                disabled={safeCurrentPage >= totalPages}
+                onClick={() => {
+                  setCurrentPage((p) => Math.min(totalPages, p + 1));
+                  document
+                    .getElementById("bai-hoc-cua-be")
+                    ?.scrollIntoView({ behavior: "smooth" });
+                }}
+                className="inline-flex items-center gap-1 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs sm:text-sm font-black text-slate-700 dark:text-slate-200 hover:border-sky-400 disabled:opacity-40 cursor-pointer"
+              >
+                <span>Trang sau</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </section>
       )}
 
@@ -1069,8 +1365,7 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
 
                     <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-500 dark:text-slate-400">
                       <span>
-                        ✓ {selectedTrialLesson.vocabCards.length} thẻ 1 hình – 1
-                        từ
+                        ✓ {selectedTrialLesson.vocabCount} thẻ 1 hình – 1 từ
                       </span>
                       <span>✓ Truyện kể song ngữ</span>
                       <span>✓ Trò chơi săn sao</span>
@@ -1101,7 +1396,7 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                 </div>
 
                 <div className="space-y-2.5">
-                  {lockedPreviewLessonsForTrialAge.map((lesson) => (
+                  {lockedPreviewLessonsForTrialAge.slice(0, 4).map((lesson) => (
                     <Link
                       key={lesson.slug}
                       href="/auth/register"
@@ -1116,8 +1411,8 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                             {lesson.title}
                           </p>
                           <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                            {lesson.vocabCards.length} từ vựng •{" "}
-                            {lesson.durationMinutes} phút
+                            {lesson.vocabCount} từ vựng •{" "}
+                            {lesson.durationMinutes} phút • {lesson.topic}
                           </p>
                         </div>
                       </div>
@@ -1127,6 +1422,14 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                       </span>
                     </Link>
                   ))}
+
+                  {lockedPreviewLessonsForTrialAge.length > 4 && (
+                    <div className="rounded-2xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/70 dark:bg-amber-950/30 px-4 py-2.5 text-center text-xs font-black text-amber-800 dark:text-amber-300">
+                      ✨ Và còn +{lockedPreviewLessonsForTrialAge.length - 4} bài
+                      học chuẩn độ tuổi {KID_STAGE_META[trialAge].ageRange} khác
+                      đang chờ bé mở khóa!
+                    </div>
+                  )}
 
                   <Link
                     href="/auth/register"

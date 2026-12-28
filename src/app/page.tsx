@@ -1,18 +1,21 @@
 import { KidsHomeClient } from "@/components/KidsHomeClient";
-import { getBaseKidLessons } from "@/lib/kids-content";
+import { getBaseKidLessonSummaries } from "@/lib/kids-content";
 import { listPublishedCustomLessonsRepo } from "@/lib/server/custom-lessons-store";
+import { toKidLessonSummary, type KidLessonSummary } from "@/types/kids";
 
 export const revalidate = 30;
 
 export default async function HomePage() {
-  const [baseLessons, cmsLessons] = await Promise.all([
-    Promise.resolve(getBaseKidLessons()),
+  const [baseSummaries, cmsLessons] = await Promise.all([
+    Promise.resolve(getBaseKidLessonSummaries()),
     listPublishedCustomLessonsRepo(),
   ]);
 
-  // Merge CMS-published lessons from Admin (newest first) with core base lessons
+  const cmsSummaries: KidLessonSummary[] = cmsLessons.map(toKidLessonSummary);
+
+  // Merge CMS-published lessons from Admin (newest first) with 300 lightweight core summaries
   const seen = new Set<string>();
-  const merged = [...cmsLessons, ...baseLessons].filter((lesson) => {
+  const merged = [...cmsSummaries, ...baseSummaries].filter((lesson) => {
     if (seen.has(lesson.slug)) return false;
     seen.add(lesson.slug);
     return true;
