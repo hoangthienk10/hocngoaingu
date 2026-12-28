@@ -12,8 +12,17 @@ export const metadata: Metadata = {
     "Trang quản trị danh sách người đăng ký, phân quyền user/admin và xuất báo cáo CSV.",
 };
 
-export default async function AdminPage() {
+interface AdminPageProps {
+  searchParams: Promise<{ tab?: string }>;
+}
+
+export default async function AdminPage({ searchParams }: AdminPageProps) {
   const user = await getServerSessionUser();
+  const resolvedParams = await searchParams;
+  const initialTab =
+    resolvedParams.tab === "lessons" || resolvedParams.tab === "announcements"
+      ? resolvedParams.tab
+      : "users";
 
   // 1. Chưa đăng nhập -> redirect về /auth/login
   if (!user) {
@@ -72,6 +81,7 @@ export default async function AdminPage() {
       currentAdminId={user.id}
       currentAdminName={user.name}
       activeBackend={getActiveDataBackend()}
+      initialTab={initialTab}
     />
   );
 }

@@ -6,17 +6,22 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  BookOpenCheck,
   CheckCircle2,
   Clock,
+  ExternalLink,
   Gift,
   GraduationCap,
   Headphones,
   Heart,
   Lock,
+  Megaphone,
+  Shield,
   ShieldCheck,
   Sparkles,
   Star,
   UserPlus,
+  Users,
   Volume2,
   Wand2,
 } from "lucide-react";
@@ -176,6 +181,7 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
   }, []);
 
   const isLoggedIn = isAuthReady && Boolean(account);
+  const isAdmin = isAuthReady && account?.role === "admin";
   const accountStage: KidStage = account?.stage ?? "preschool";
   const accountStageMeta = KID_STAGE_META[accountStage];
   const mascot = account ? MASCOT_META[account.mascot] : MASCOT_META.bunny;
@@ -237,6 +243,179 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
       : "Xin chào ba mẹ và các bé yêu! Chào mừng đến với Tiếng anh cho bé — chương trình học tiếng Anh cá thể hóa theo từng độ tuổi từ 3 đến 10 tuổi. Mỗi bài học đều có cô Thỏ tự động hướng dẫn bằng giọng tiếng Việt thật dễ thương!";
     speakVietnamese(intro);
   };
+
+  // ====================================================================
+  // ADMIN OPERATIONS MODE ON HOMEPAGE (ZERO STUDENT LEARNING UI!)
+  // ====================================================================
+  if (isAdmin && account) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-10 space-y-8">
+        {/* Admin Operations Console Hero */}
+        <section className="rounded-[2rem] border-2 border-violet-200 dark:border-violet-900 bg-gradient-to-br from-violet-50 via-white to-sky-50 dark:from-slate-900 dark:via-slate-900 dark:to-violet-950/50 p-6 sm:p-9 shadow-sm space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 dark:bg-violet-950 border border-violet-200 dark:border-violet-800 px-3.5 py-1 text-xs font-black text-violet-700 dark:text-violet-300">
+                <Shield className="h-3.5 w-3.5" />
+                Chế độ Quản trị viên • {account.childName}
+              </span>
+              <h1 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white leading-tight">
+                Điều hành hệ thống &amp; Quản trị nội dung
+              </h1>
+              <p className="text-sm sm:text-base font-semibold text-slate-600 dark:text-slate-300 max-w-2xl">
+                Tài khoản Quản trị được tách riêng hoàn toàn khỏi giao diện học
+                tập của học viên để tập trung quản lý người đăng ký, biên tập
+                kho bài học theo độ tuổi và phát thông báo toàn hệ thống.
+              </p>
+            </div>
+
+            <Link
+              href="/admin"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-violet-600 border-b-4 border-violet-800 px-6 py-3.5 text-sm sm:text-base font-black text-white hover:bg-violet-700 active:translate-y-0.5 transition-all"
+            >
+              <Shield className="h-5 w-5" />
+              <span>Mở Trung tâm Quản trị</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+
+          {/* 3 Quick Operational Modules */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Link
+              href="/admin?tab=users"
+              className="group rounded-3xl border-2 border-sky-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 hover:border-sky-400 transition-all shadow-xs space-y-2"
+            >
+              <div className="flex items-center justify-between">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-100 dark:bg-sky-950 text-sky-600 dark:text-sky-400">
+                  <Users className="h-5 w-5" />
+                </span>
+                <ArrowRight className="h-4 w-4 text-slate-400 group-hover:translate-x-1 transition-transform" />
+              </div>
+              <h2 className="text-base font-black text-slate-900 dark:text-white">
+                Quản lý Tài khoản
+              </h2>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Xem danh sách đăng ký, nâng cấp gói Pro/VIP, khóa/mở khóa, phân
+                quyền và xuất báo cáo CSV.
+              </p>
+            </Link>
+
+            <Link
+              href="/admin?tab=lessons"
+              className="group rounded-3xl border-2 border-emerald-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 hover:border-emerald-400 transition-all shadow-xs space-y-2"
+            >
+              <div className="flex items-center justify-between">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400">
+                  <BookOpenCheck className="h-5 w-5" />
+                </span>
+                <ArrowRight className="h-4 w-4 text-slate-400 group-hover:translate-x-1 transition-transform" />
+              </div>
+              <h2 className="text-base font-black text-slate-900 dark:text-white">
+                Quản lý Bài học (CMS)
+              </h2>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Dùng Gemini AI soạn nháp, biên tập và xuất bản bài học mới trực
+                tiếp theo từng độ tuổi ({baseLessons.length} bài đang hoạt động).
+              </p>
+            </Link>
+
+            <Link
+              href="/admin?tab=announcements"
+              className="group rounded-3xl border-2 border-violet-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 hover:border-violet-400 transition-all shadow-xs space-y-2"
+            >
+              <div className="flex items-center justify-between">
+                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-400">
+                  <Megaphone className="h-5 w-5" />
+                </span>
+                <ArrowRight className="h-4 w-4 text-slate-400 group-hover:translate-x-1 transition-transform" />
+              </div>
+              <h2 className="text-base font-black text-slate-900 dark:text-white">
+                Băng rôn Thông báo
+              </h2>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Soạn, xem trước và phát dải băng rôn thông báo chạy chữ trên đầu
+                website tới đúng nhóm đối tượng.
+              </p>
+            </Link>
+          </div>
+        </section>
+
+        {/* Content Inventory Oversight by Age Group (Inspection & Preview Only) */}
+        <section className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
+                Kiểm duyệt kho nội dung đang hiển thị ({baseLessons.length} bài)
+              </h2>
+              <p className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400">
+                Tổng quan danh mục bài học theo 3 độ tuổi — bấm Xem để kiểm tra
+                nội dung và giọng đọc.
+              </p>
+            </div>
+            <Link
+              href="/admin?tab=lessons"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-4 py-2.5 text-xs sm:text-sm font-black text-white hover:bg-emerald-600"
+            >
+              <BookOpenCheck className="h-4 w-4" />
+              <span>Thêm bài học mới</span>
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {AGE_GROUPS.map((stageKey) => {
+              const meta = KID_STAGE_META[stageKey];
+              const stageItems = baseLessons.filter(
+                (l) => l.stage === stageKey
+              );
+              return (
+                <div
+                  key={stageKey}
+                  className="rounded-3xl border-2 border-amber-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-sm font-black text-slate-900 dark:text-white">
+                      {meta.emoji} {meta.label}
+                    </span>
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[11px] font-black ${meta.badgeClass}`}
+                    >
+                      {stageItems.length} bài
+                    </span>
+                  </div>
+
+                  <ul className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                    {stageItems.map((lesson, idx) => (
+                      <li
+                        key={lesson.slug}
+                        className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 px-3 py-2 text-xs"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-base shrink-0">
+                            {lesson.iconEmoji}
+                          </span>
+                          <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
+                            {idx + 1}. {lesson.title}
+                          </span>
+                        </div>
+                        <Link
+                          href={`/bai-hoc/${lesson.slug}`}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-1 text-[11px] font-black text-sky-700 dark:text-sky-400 hover:bg-sky-50"
+                        >
+                          <span>Xem</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <FacebookCommunitySection />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6 py-7 sm:py-10 space-y-12">

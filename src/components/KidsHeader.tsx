@@ -5,9 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
+  BookOpenCheck,
   Flame,
   Gift,
+  Globe,
   Lock,
+  LogOut,
+  Megaphone,
   Menu,
   Moon,
   Shield,
@@ -28,45 +32,81 @@ import { MASCOT_META } from "@/types/kids";
 
 export function KidsHeader() {
   const pathname = usePathname();
-  const { account, isAuthReady } = useKidsAuth();
+  const { account, isAuthReady, logout } = useKidsAuth();
   const { theme, isThemeReady, toggleTheme } = useTheme();
   const { progress, isReady } = useKidsProgress();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const isLoggedIn = isAuthReady && Boolean(account);
-  const navItems = isLoggedIn
+  const isAdmin = isAuthReady && account?.role === "admin";
+  const mascotInfo = account ? MASCOT_META[account.mascot] : MASCOT_META.bunny;
+
+  // Separate navigation completely for Admin Operations vs Learner vs Guest
+  const navItems = isAdmin
+    ? [
+        { href: "/admin", label: "Trung tâm Quản trị", icon: Shield, locked: false },
+        {
+          href: "/admin?tab=lessons",
+          label: "Quản lý bài học",
+          icon: BookOpenCheck,
+          locked: false,
+        },
+        {
+          href: "/admin?tab=announcements",
+          label: "Thông báo",
+          icon: Megaphone,
+          locked: false,
+        },
+        { href: "/", label: "Tổng quan web", icon: Globe, locked: false },
+      ]
+    : isLoggedIn
     ? [
         { href: "/", label: "Bài học của bé", icon: BookOpen, locked: false },
-        { href: "/ai-studio", label: "Tạo bài bằng AI", icon: Sparkles, locked: false },
+        {
+          href: "/ai-studio",
+          label: "Tạo bài bằng AI",
+          icon: Sparkles,
+          locked: false,
+        },
       ]
     : [
         { href: "/", label: "Giới thiệu", icon: BookOpen, locked: false },
-        { href: "/#hoc-thu", label: "Học thử miễn phí", icon: Gift, locked: false },
+        {
+          href: "/#hoc-thu",
+          label: "Học thử miễn phí",
+          icon: Gift,
+          locked: false,
+        },
         { href: "/ai-studio", label: "Tạo bài AI", icon: Sparkles, locked: true },
       ];
-
-  const isAdmin = isAuthReady && account?.role === "admin";
-  const mascotInfo = account ? MASCOT_META[account.mascot] : MASCOT_META.bunny;
 
   return (
     <header className="relative border-b-2 border-amber-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 sm:h-18 max-w-6xl items-center justify-between gap-2 sm:gap-3 px-3 sm:px-6">
-        {/* Brand Logo: Tiếng anh cho bé */}
+        {/* Brand Logo */}
         <div className="flex items-center gap-3 sm:gap-5 min-w-0">
           <Link
-            href="/"
+            href={isAdmin ? "/admin" : "/"}
             onClick={() => setMobileOpen(false)}
             className="flex items-center gap-2 sm:gap-2.5 group min-w-0"
           >
-            <div className="flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 text-xl sm:text-2xl shadow-sm border-b-4 border-orange-500 transition-transform group-hover:scale-105">
-              🐣
+            <div
+              className={`flex h-9 w-9 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl text-xl sm:text-2xl shadow-sm border-b-4 transition-transform group-hover:scale-105 ${
+                isAdmin
+                  ? "bg-gradient-to-br from-violet-500 to-indigo-600 border-indigo-800 text-white"
+                  : "bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 border-orange-500"
+              }`}
+            >
+              {isAdmin ? <Shield className="h-5 w-5 sm:h-6 sm:w-6" /> : "🐣"}
             </div>
             <div className="flex flex-col min-w-0">
               <span className="text-[15px] sm:text-xl font-black tracking-tight text-slate-900 dark:text-white leading-none whitespace-nowrap">
                 Tiếng anh <span className="text-orange-500">cho bé</span>
               </span>
               <span className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hidden sm:block mt-0.5">
-                Mầm non &amp; Tiểu học • Học cùng AI
+                {isAdmin
+                  ? "Cổng Quản trị & Điều hành hệ thống"
+                  : "Mầm non & Tiểu học • Học cùng AI"}
               </span>
             </div>
           </Link>
@@ -74,20 +114,24 @@ export function KidsHeader() {
           <nav className="hidden md:flex items-center gap-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
+              const basePath = item.href.split("?")[0];
               const active =
-                pathname === item.href ||
-                (item.href !== "/" && pathname.startsWith(item.href));
+                !item.href.includes("?") &&
+                (pathname === basePath ||
+                  (basePath !== "/" && pathname.startsWith(basePath)));
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold transition-all ${
+                  className={`inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold transition-all whitespace-nowrap ${
                     active
-                      ? "bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border-2 border-sky-300 dark:border-sky-700"
+                      ? isAdmin
+                        ? "bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-300 border-2 border-violet-300 dark:border-violet-700"
+                        : "bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border-2 border-sky-300 dark:border-sky-700"
                       : "text-slate-600 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white border-2 border-transparent"
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4 shrink-0" />
                   <span>{item.label}</span>
                   {item.locked && (
                     <Lock className="h-3.5 w-3.5 text-amber-500" />
@@ -96,35 +140,22 @@ export function KidsHeader() {
               );
             })}
 
-            {/* Facebook Community Link (desktop lg+ to keep header spacious) */}
+            {/* Facebook Community Link (desktop xl+ for admin, lg+ for learners/guests) */}
             <a
               href={FACEBOOK_COMMUNITY_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden lg:inline-flex items-center gap-1.5 rounded-2xl border-2 border-[#1877F2]/25 bg-[#1877F2]/10 dark:bg-blue-950/60 px-3.5 py-2 text-sm font-extrabold text-[#1877F2] dark:text-blue-300 hover:bg-[#1877F2] hover:text-white transition-all"
+              className={`${
+                isAdmin ? "hidden xl:inline-flex" : "hidden lg:inline-flex"
+              } items-center gap-1.5 rounded-2xl border-2 border-[#1877F2]/25 bg-[#1877F2]/10 dark:bg-blue-950/60 px-3.5 py-2 text-sm font-extrabold text-[#1877F2] dark:text-blue-300 hover:bg-[#1877F2] hover:text-white transition-all whitespace-nowrap`}
             >
               <FacebookIcon className="h-4 w-4" />
               <span>Cộng đồng</span>
             </a>
-
-            {/* Admin link ONLY visible to role === "admin" */}
-            {isAdmin && (
-              <Link
-                href="/admin"
-                className={`inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold transition-all ${
-                  pathname.startsWith("/admin")
-                    ? "bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-300 border-2 border-violet-300 dark:border-violet-700"
-                    : "text-violet-700 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-950/60 border-2 border-transparent"
-                }`}
-              >
-                <Shield className="h-4 w-4" />
-                <span>Quản trị</span>
-              </Link>
-            )}
           </nav>
         </div>
 
-        {/* Right: Dark mode + Stars + Account */}
+        {/* Right Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
@@ -143,33 +174,61 @@ export function KidsHeader() {
             )}
           </button>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-amber-50 dark:bg-slate-900 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-black text-amber-700 dark:text-amber-300">
-            <span className="inline-flex items-center gap-1">
-              <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
-              {isReady ? progress.totalStars : 0}
-            </span>
-            {isReady && progress.streakDays > 0 && (
-              <span className="hidden sm:inline-flex items-center gap-0.5 text-orange-600 dark:text-orange-400 border-l border-amber-200 dark:border-slate-700 pl-2">
-                <Flame className="h-4 w-4 fill-orange-400 text-orange-500" />
-                {progress.streakDays}
+          {/* Stars & Streak Counter: ONLY for learners & guests (NEVER for Admin!) */}
+          {!isAdmin && (
+            <div className="flex items-center gap-1.5 sm:gap-2 rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-amber-50 dark:bg-slate-900 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-black text-amber-700 dark:text-amber-300">
+              <span className="inline-flex items-center gap-1">
+                <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+                {isReady ? progress.totalStars : 0}
               </span>
-            )}
-          </div>
+              {isReady && progress.streakDays > 0 && (
+                <span className="hidden sm:inline-flex items-center gap-0.5 text-orange-600 dark:text-orange-400 border-l border-amber-200 dark:border-slate-700 pl-2">
+                  <Flame className="h-4 w-4 fill-orange-400 text-orange-500" />
+                  {progress.streakDays}
+                </span>
+              )}
+            </div>
+          )}
 
           {isAuthReady && account ? (
-            <Link
-              href="/ho-so"
-              className="hidden sm:inline-flex items-center gap-2 rounded-2xl border-2 border-sky-200 dark:border-slate-700 bg-sky-50 dark:bg-slate-900 pl-1.5 pr-3 py-1 text-xs sm:text-sm font-extrabold text-sky-900 dark:text-slate-100 hover:bg-sky-100 dark:hover:bg-slate-800 transition-colors"
-            >
-              <span
-                className={`flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br text-base ${mascotInfo.bg}`}
+            isAdmin ? (
+              /* Admin Operator Badge + Quick Logout */
+              <div className="hidden sm:flex items-center gap-1.5">
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-2 rounded-2xl border-2 border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/60 px-3 py-1.5 text-xs sm:text-sm font-black text-violet-800 dark:text-violet-200 hover:bg-violet-100 transition-colors"
+                >
+                  <Shield className="h-4 w-4 text-violet-600 dark:text-violet-400 shrink-0" />
+                  <span className="max-w-[110px] truncate">
+                    {account.childName}
+                  </span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={logout}
+                  title="Đăng xuất tài khoản quản trị"
+                  aria-label="Đăng xuất"
+                  className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-2xl border-2 border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 transition-colors cursor-pointer"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              /* Regular Learner Profile Pill */
+              <Link
+                href="/ho-so"
+                className="hidden sm:inline-flex items-center gap-2 rounded-2xl border-2 border-sky-200 dark:border-slate-700 bg-sky-50 dark:bg-slate-900 pl-1.5 pr-3 py-1 text-xs sm:text-sm font-extrabold text-sky-900 dark:text-slate-100 hover:bg-sky-100 dark:hover:bg-slate-800 transition-colors"
               >
-                {mascotInfo.emoji}
-              </span>
-              <span className="hidden sm:inline max-w-[110px] truncate">
-                {account.childName}
-              </span>
-            </Link>
+                <span
+                  className={`flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br text-base ${mascotInfo.bg}`}
+                >
+                  {mascotInfo.emoji}
+                </span>
+                <span className="hidden sm:inline max-w-[110px] truncate">
+                  {account.childName}
+                </span>
+              </Link>
+            )
           ) : (
             <div className="hidden sm:flex items-center gap-2">
               <Link
@@ -215,7 +274,13 @@ export function KidsHeader() {
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-extrabold text-slate-800 dark:text-slate-100 hover:bg-amber-50 dark:hover:bg-slate-900"
               >
-                <Icon className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                <Icon
+                  className={`h-4 w-4 ${
+                    isAdmin
+                      ? "text-violet-600 dark:text-violet-400"
+                      : "text-sky-600 dark:text-sky-400"
+                  }`}
+                />
                 <span>{item.label}</span>
                 {item.locked && (
                   <Lock className="h-3.5 w-3.5 text-amber-500 ml-auto" />
@@ -235,26 +300,29 @@ export function KidsHeader() {
             <span>Tham gia Cộng đồng Facebook</span>
           </a>
 
-          {isAdmin && (
-            <Link
-              href="/admin"
-              onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-2.5 rounded-2xl bg-violet-50 dark:bg-violet-950 px-4 py-3 text-sm font-extrabold text-violet-700 dark:text-violet-300"
-            >
-              <Shield className="h-4 w-4" />
-              Quản trị người đăng ký
-            </Link>
-          )}
-
           {account ? (
-            <Link
-              href="/ho-so"
-              onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-2.5 rounded-2xl bg-sky-50 dark:bg-slate-900 px-4 py-3 text-sm font-extrabold text-sky-800 dark:text-sky-300"
-            >
-              <span>{mascotInfo.emoji}</span>
-              Góc của {account.childName}
-            </Link>
+            isAdmin ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  void logout();
+                }}
+                className="w-full flex items-center gap-2.5 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 px-4 py-3 text-sm font-extrabold text-rose-700 dark:text-rose-300 cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Đăng xuất ({account.childName})</span>
+              </button>
+            ) : (
+              <Link
+                href="/ho-so"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center gap-2.5 rounded-2xl bg-sky-50 dark:bg-slate-900 px-4 py-3 text-sm font-extrabold text-sky-800 dark:text-sky-300"
+              >
+                <span>{mascotInfo.emoji}</span>
+                Góc của {account.childName}
+              </Link>
+            )
           ) : (
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-amber-100 dark:border-slate-800">
               <Link

@@ -44,6 +44,7 @@ interface AdminUsersClientProps {
   currentAdminId: string;
   currentAdminName: string;
   activeBackend?: "supabase" | "local-db";
+  initialTab?: "users" | "announcements" | "lessons";
 }
 
 const LEVEL_OPTIONS = [
@@ -120,10 +121,15 @@ function escapeCsvCell(value: string | number | null | undefined): string {
 export function AdminUsersClient({
   currentAdminId,
   currentAdminName,
+  initialTab = "users",
 }: AdminUsersClientProps) {
   const [activeTab, setActiveTab] = useState<"users" | "announcements" | "lessons">(
-    "users"
+    initialTab
   );
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   // Users state
   const [users, setUsers] = useState<PublicUserProfile[]>([]);

@@ -4,10 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  BookOpenCheck,
   CheckCircle2,
   Gift,
   Loader2,
   Lock,
+  Shield,
   Sparkles,
   Trash2,
   UserPlus,
@@ -117,6 +119,50 @@ export function AiLessonStudioClient() {
             >
               <Gift className="h-3.5 w-3.5" />
               Hoặc học thử 1 bài miễn phí trên trang chủ trước
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ADMIN SEPARATION: Admin manages official lessons via /admin?tab=lessons (CMS),
+  // NOT via the learner personal AI Studio!
+  if (isAdmin) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-12">
+        <div className="rounded-[2rem] border-2 border-violet-200 dark:border-violet-800 bg-white dark:bg-slate-900 p-7 sm:p-10 text-center shadow-sm space-y-5">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-400">
+            <Shield className="h-8 w-8" />
+          </div>
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-100 dark:bg-violet-950 px-3 py-0.5 text-xs font-black text-violet-700 dark:text-violet-300">
+              Dành riêng cho Quản trị viên
+            </span>
+            <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+              Tạo &amp; Xuất bản bài học chính thức trong CMS
+            </h1>
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+              Khu vực này là Xưởng AI cá nhân dành cho học viên. Với tài khoản{" "}
+              <strong>Admin</strong>, hãy sử dụng mục{" "}
+              <strong>Quản lý bài học (CMS)</strong> để dùng Gemini AI soạn
+              nháp, biên tập và xuất bản bài học mới cho toàn bộ người dùng theo
+              từng độ tuổi.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row justify-center gap-3 pt-1">
+            <Link
+              href="/admin?tab=lessons"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-6 py-3.5 text-sm font-black text-white hover:bg-emerald-600"
+            >
+              <BookOpenCheck className="h-4 w-4" />
+              Mở Quản lý bài học (CMS)
+            </Link>
+            <Link
+              href="/admin"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 dark:border-slate-700 px-5 py-3.5 text-sm font-extrabold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+            >
+              Về Trung tâm Quản trị
             </Link>
           </div>
         </div>

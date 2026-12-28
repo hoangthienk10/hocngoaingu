@@ -98,20 +98,21 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
-            {account.role === "admin" && (
+            {account.role === "admin" ? (
               <Link
                 href="/admin"
                 className="flex-1 rounded-2xl bg-violet-600 border-b-4 border-violet-800 py-3 text-sm font-black text-white hover:bg-violet-700"
               >
-                Vào trang Quản trị
+                Vào Trung tâm Quản trị
+              </Link>
+            ) : (
+              <Link
+                href="/ho-so"
+                className="flex-1 rounded-2xl bg-sky-500 border-b-4 border-sky-700 py-3 text-sm font-black text-white hover:bg-sky-600"
+              >
+                Vào Góc của bé
               </Link>
             )}
-            <Link
-              href="/ho-so"
-              className="flex-1 rounded-2xl bg-sky-500 border-b-4 border-sky-700 py-3 text-sm font-black text-white hover:bg-sky-600"
-            >
-              Vào Góc của bé
-            </Link>
             <button
               type="button"
               onClick={logout}

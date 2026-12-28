@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Award,
   CheckCircle2,
@@ -12,6 +13,7 @@ import {
   Mail,
   Phone,
   RotateCcw,
+  Shield,
   Sparkles,
   Star,
   UserPlus,
@@ -63,6 +65,7 @@ const EVENT_LABELS: Record<LearningEventType, string> = {
 };
 
 export function KidsProfileClient() {
+  const router = useRouter();
   const { account, isAuthReady, logout, updateProfile } = useKidsAuth();
   const {
     progress,
@@ -82,6 +85,13 @@ export function KidsProfileClient() {
     Record<string, string>
   >({});
   const [activityNotice, setActivityNotice] = useState<string | null>(null);
+
+  // Admin accounts do not use learner profile/progress screens -> redirect cleanly to /admin
+  useEffect(() => {
+    if (isAuthReady && account?.role === "admin") {
+      router.replace("/admin");
+    }
+  }, [account?.role, isAuthReady, router]);
 
   if (!isAuthReady) {
     return (
@@ -119,6 +129,34 @@ export function KidsProfileClient() {
               Đăng nhập
             </Link>
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (account.role === "admin") {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-14">
+        <div className="rounded-[2rem] border-2 border-violet-200 dark:border-violet-800 bg-white dark:bg-slate-900 p-8 text-center shadow-sm space-y-5">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-violet-100 dark:bg-violet-950 text-violet-600 dark:text-violet-400">
+            <Shield className="h-8 w-8" />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-xl font-black text-slate-900 dark:text-white">
+              Đang chuyển tới Trung tâm Quản trị...
+            </h1>
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+              Tài khoản Quản trị viên chỉ sử dụng giao diện điều hành hệ thống và
+              quản lý nội dung.
+            </p>
+          </div>
+          <Link
+            href="/admin"
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-violet-600 border-b-4 border-violet-800 px-6 py-3 text-sm font-black text-white hover:bg-violet-700"
+          >
+            <Shield className="h-4 w-4" />
+            Vào Trung tâm Quản trị ngay
+          </Link>
         </div>
       </div>
     );
