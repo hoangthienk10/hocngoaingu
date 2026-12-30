@@ -179,7 +179,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
         {
           lang: "vi",
           text: `Chào bé yêu! Cùng học bài ${targetLesson.title} nhé!`,
-          pauseAfterMs: 800,
+          pauseAfterMs: 520,
         },
       ];
 
@@ -188,12 +188,12 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
           lang: "en",
           text: firstCard.word,
           rate: speechRate,
-          pauseAfterMs: 650,
+          pauseAfterMs: 320,
         });
         steps.push({
           lang: "vi",
           text: firstCard.meaningVi,
-          pauseAfterMs: 750,
+          pauseAfterMs: 450,
         });
         steps.push({
           lang: "vi",
@@ -329,7 +329,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
         {
           lang: "vi",
           text: currentQuiz.promptVi,
-          pauseAfterMs: currentQuiz.audioText ? 750 : 0,
+          pauseAfterMs: currentQuiz.audioText ? 480 : 0,
         },
       ];
       if (currentQuiz.audioText) {
@@ -605,7 +605,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
               lang: "en",
               text: targetCard.word,
               rate: speechRate,
-              pauseAfterMs: 650,
+              pauseAfterMs: 320,
             },
             { lang: "vi", text: targetCard.meaningVi },
           ],
@@ -645,7 +645,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
         lang: "en",
         text: line.en,
         rate: speechRate,
-        pauseAfterMs: storyBilingual ? 620 : isLastLine ? 0 : 900,
+        pauseAfterMs: storyBilingual ? 360 : isLastLine ? 0 : 580,
       });
       stepLineMap.push(i);
       if (storyBilingual) {
@@ -653,7 +653,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
           lang: "vi",
           text: line.vi,
           rate: 0.92,
-          pauseAfterMs: isLastLine ? 0 : 950,
+          pauseAfterMs: isLastLine ? 0 : 620,
         });
         stepLineMap.push(i);
       }
@@ -688,20 +688,20 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
       setCorrectCount((prev) => prev + 1);
       speakBilingual(currentQuiz.correctLabel, currentQuiz.praiseVi, {
         enRate: 0.84,
-        pauseBetweenMs: 650,
+        pauseBetweenMs: 340,
       });
     } else {
       speakSequence([
         {
           lang: "vi",
           text: "Chưa đúng rồi bé ơi! Đáp án đúng là",
-          pauseAfterMs: 420,
+          pauseAfterMs: 280,
         },
         {
           lang: "en",
           text: currentQuiz.correctLabel,
           rate: speechRate,
-          pauseAfterMs: 680,
+          pauseAfterMs: 360,
         },
         {
           lang: "vi",

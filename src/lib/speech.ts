@@ -637,16 +637,16 @@ export function speakVietnamese(
 
 function getDefaultStepPauseMs(current: SpeechStep, next: SpeechStep): number {
   const slowBoost =
-    typeof current.rate === "number" && current.rate < 0.86 ? 1.2 : 1.0;
+    typeof current.rate === "number" && current.rate < 0.86 ? 1.1 : 1.0;
 
   if (typeof current.pauseAfterMs === "number") {
     return Math.round(Math.max(0, current.pauseAfterMs) * slowBoost);
   }
-  // Natural breathing pauses tailored for young children:
-  let base = 550;
-  if (current.lang === "en" && next.lang === "vi") base = 600;
-  else if (current.lang === "vi" && next.lang === "en") base = 650;
-  else if (current.lang === "en" && next.lang === "en") base = 750;
+  // Snappy, natural breathing pauses tailored for young children:
+  let base = 380;
+  if (current.lang === "en" && next.lang === "vi") base = 320;
+  else if (current.lang === "vi" && next.lang === "en") base = 420;
+  else if (current.lang === "en" && next.lang === "en") base = 520;
   return Math.round(base * slowBoost);
 }
 
@@ -721,7 +721,7 @@ export function speakBilingual(
         lang: "en",
         text: englishText,
         rate: options.enRate ?? 0.82,
-        pauseAfterMs: options.pauseBetweenMs ?? 620,
+        pauseAfterMs: options.pauseBetweenMs ?? 320,
       },
       { lang: "vi", text: vietnameseText, rate: options.viRate ?? 0.92 },
     ],
