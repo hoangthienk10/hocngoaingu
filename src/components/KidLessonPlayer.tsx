@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Gamepad2,
   Gift,
-  Headphones,
   Lock,
   Pause,
   Play,
@@ -31,7 +30,6 @@ import { useKidsProgress } from "@/hooks/use-kids-progress";
 import {
   ensureVoicesLoaded,
   prefetchTtsBatch,
-  speakBilingual,
   speakEnglish,
   speakSequence,
   speakVietnamese,
@@ -79,10 +77,10 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
   const [vocabIndex, setVocabIndex] = useState(0);
   const [visitedVocab, setVisitedVocab] = useState<number[]>([0]);
 
-  // Story playback (supports bilingual EN -> VI reading)
+  // Story playback (single-language EN or VI for instant response)
   const [isStoryPlaying, setIsStoryPlaying] = useState(false);
+  const [storyLangMode, setStoryLangMode] = useState<"en" | "vi">("en");
   const [activeStoryIndex, setActiveStoryIndex] = useState(-1);
-  const [storyBilingual, setStoryBilingual] = useState(true);
   const storySessionRef = useRef(0);
   const welcomedLessonRef = useRef<string | null>(null);
 
@@ -171,42 +169,15 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     }
   }, [accessCheck, lesson, trialSessionActive]);
 
-  // Helper to speak warm welcome + first word guidance with comfortable breathing pauses
+  // Helper to speak snappy single-clip Vietnamese welcome upon entering lesson
   const playWelcomeGuidance = useCallback(
     (targetLesson: KidLesson) => {
-      const firstCard = targetLesson.vocabCards[0];
-      const steps: SpeechStep[] = [
-        {
-          lang: "vi",
-          text: `Chào bé yêu! Cùng học bài ${targetLesson.title} nhé!`,
-          pauseAfterMs: 520,
-        },
-      ];
-
-      if (firstCard) {
-        steps.push({
-          lang: "en",
-          text: firstCard.word,
-          rate: speechRate,
-          pauseAfterMs: 320,
-        });
-        steps.push({
-          lang: "vi",
-          text: firstCard.meaningVi,
-          pauseAfterMs: 450,
-        });
-        steps.push({
-          lang: "vi",
-          text: "Bé hãy đọc theo cô nào!",
-        });
-      }
-
-      speakSequence(steps, {
-        onStepStart: (idx) => {
+      speakVietnamese(`Chào bé yêu! Cùng học bài ${targetLesson.title} nhé!`, {
+        onStart: () => {
           setAutoplayBlocked(false);
-          setSpeakingId(idx === 0 ? "intro" : firstCard ? `bi-${firstCard.id}` : "intro");
+          setSpeakingId("intro");
         },
-        onComplete: () => {
+        onEnd: () => {
           setSpeakingId(null);
         },
         onError: () => {
@@ -218,7 +189,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
         },
       });
     },
-    [account?.childName, speechRate]
+    []
   );
 
   // AGGRESSIVE BACKGROUND PREFETCH: Warm up current & upcoming card/story/quiz audio
@@ -574,19 +545,6 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     });
   };
 
-  const handleSpeakBilingual = (en: string, vi: string, id: string) => {
-    storySessionRef.current += 1;
-    setIsStoryPlaying(false);
-    setAutoplayBlocked(false);
-    setSpeakingId(id);
-    speakBilingual(en, vi, {
-      enRate: speechRate,
-      onStart: () => setSpeakingId(id),
-      onEnd: () => setSpeakingId((prev) => (prev === id ? null : prev)),
-      onError: () => setSpeakingId(null),
-    });
-  };
-
   const goToVocab = (nextIdx: number) => {
     stopAllAudio();
     const bounded = Math.max(0, Math.min(lesson.vocabCards.length - 1, nextIdx));
@@ -595,27 +553,21 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
       prev.includes(bounded) ? prev : [...prev, bounded]
     );
 
-    // Auto-read the newly focused word with clear pause between EN and VI
+    // Auto-read ONLY the newly focused English word immediately (0ms single clip!)
     const targetCard = lesson.vocabCards[bounded];
     if (autoGuideEnabled && targetCard) {
       setTimeout(() => {
-        speakSequence(
-          [
-            {
-              lang: "en",
-              text: targetCard.word,
-              rate: speechRate,
-              pauseAfterMs: 320,
-            },
-            { lang: "vi", text: targetCard.meaningVi },
-          ],
-          {
-            onStepStart: () => setSpeakingId(`bi-${targetCard.id}`),
-            onComplete: () => setSpeakingId(null),
-            onError: () => setSpeakingId(null),
-          }
-        );
-      }, 220);
+        setSpeakingId(`en-${targetCard.id}`);
+        speakEnglish(targetCard.word, {
+          rate: speechRate,
+          onStart: () => setSpeakingId(`en-${targetCard.id}`),
+          onEnd: () =>
+            setSpeakingId((prev) =>
+              prev === `en-${targetCard.id}` ? null : prev
+            ),
+          onError: () => setSpeakingId(null),
+        });
+      }, 120);
     }
   };
 
@@ -631,8 +583,9 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     }
   };
 
-  const playStoryFrom = (startIdx: number) => {
+  const playStoryFrom = (startIdx: number, lang: "en" | "vi") => {
     const sid = ++storySessionRef.current;
+    setStoryLangMode(lang);
     setIsStoryPlaying(true);
 
     const steps: SpeechStep[] = [];
@@ -642,21 +595,12 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
       const line = lesson.storyLines[i];
       const isLastLine = i === lesson.storyLines.length - 1;
       steps.push({
-        lang: "en",
-        text: line.en,
-        rate: speechRate,
-        pauseAfterMs: storyBilingual ? 360 : isLastLine ? 0 : 580,
+        lang,
+        text: lang === "en" ? line.en : line.vi,
+        rate: lang === "en" ? speechRate : 1.0,
+        pauseAfterMs: isLastLine ? 0 : 480,
       });
       stepLineMap.push(i);
-      if (storyBilingual) {
-        steps.push({
-          lang: "vi",
-          text: line.vi,
-          rate: 0.92,
-          pauseAfterMs: isLastLine ? 0 : 620,
-        });
-        stepLineMap.push(i);
-      }
     }
 
     speakSequence(steps, {
@@ -686,28 +630,9 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     const isCorrect = label === currentQuiz.correctLabel;
     if (isCorrect) {
       setCorrectCount((prev) => prev + 1);
-      speakBilingual(currentQuiz.correctLabel, currentQuiz.praiseVi, {
-        enRate: 0.84,
-        pauseBetweenMs: 340,
-      });
+      speakVietnamese(currentQuiz.praiseVi);
     } else {
-      speakSequence([
-        {
-          lang: "vi",
-          text: "Chưa đúng rồi bé ơi! Đáp án đúng là",
-          pauseAfterMs: 280,
-        },
-        {
-          lang: "en",
-          text: currentQuiz.correctLabel,
-          rate: speechRate,
-          pauseAfterMs: 360,
-        },
-        {
-          lang: "vi",
-          text: currentQuiz.praiseVi,
-        },
-      ]);
+      speakEnglish(currentQuiz.correctLabel, { rate: speechRate });
     }
   };
 
@@ -962,14 +887,9 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
             <button
               type="button"
               onClick={() =>
-                handleSpeakBilingual(
-                  currentCard.word,
-                  currentCard.meaningVi,
-                  `bi-${currentCard.id}`
-                )
+                handleSpeakEn(currentCard.word, `en-${currentCard.id}`)
               }
               className={`relative w-full h-52 sm:h-60 rounded-[2rem] bg-white dark:bg-slate-950 border-2 border-white dark:border-slate-800 shadow-inner flex flex-col items-center justify-center gap-2 overflow-hidden transition-transform active:scale-[0.99] cursor-pointer ${
-                speakingId === `bi-${currentCard.id}` ||
                 speakingId === `en-${currentCard.id}`
                   ? "ring-4 ring-sky-400 scale-[1.01]"
                   : "hover:ring-4 hover:ring-amber-200"
@@ -1009,7 +929,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
               />
               <span className="relative z-10 inline-flex items-center gap-1 rounded-full bg-sky-50 dark:bg-sky-950 px-3 py-0.5 text-[11px] font-extrabold text-sky-700 dark:text-sky-300">
                 <Volume2 className="h-3.5 w-3.5" />
-                Chạm vào hình để nghe Anh – Việt
+                Chạm vào hình để nghe Tiếng Anh
               </span>
             </button>
 
@@ -1028,14 +948,14 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
               </p>
             </div>
 
-            {/* 3 Big Kid-Friendly Audio Buttons (EN / VI / Bilingual) */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {/* 2 Big Instant Audio Buttons (English OR Vietnamese — 0ms response!) */}
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() =>
                   handleSpeakEn(currentCard.word, `en-${currentCard.id}`)
                 }
-                className={`inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 px-4 py-3.5 text-sm font-black transition-all active:translate-y-0.5 cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 px-4 py-4 text-base font-black transition-all active:translate-y-0.5 cursor-pointer ${
                   speakingId === `en-${currentCard.id}`
                     ? "bg-sky-600 border-sky-800 text-white ring-4 ring-sky-200"
                     : "bg-sky-500 border-sky-700 text-white hover:bg-sky-600"
@@ -1047,26 +967,10 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
 
               <button
                 type="button"
-                onClick={() => {
-                  storySessionRef.current += 1;
-                  setIsStoryPlaying(false);
-                  setAutoplayBlocked(false);
-                  setSpeakingId(`vi-${currentCard.id}`);
-                  speakSequence(
-                    [
-                      { lang: "vi", text: currentCard.meaningVi },
-                      { lang: "vi", text: currentCard.exampleVi },
-                    ],
-                    {
-                      onComplete: () =>
-                        setSpeakingId((prev) =>
-                          prev === `vi-${currentCard.id}` ? null : prev
-                        ),
-                      onError: () => setSpeakingId(null),
-                    }
-                  );
-                }}
-                className={`inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 px-4 py-3.5 text-sm font-black transition-all active:translate-y-0.5 cursor-pointer ${
+                onClick={() =>
+                  handleSpeakVi(currentCard.meaningVi, `vi-${currentCard.id}`)
+                }
+                className={`inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 px-4 py-4 text-base font-black transition-all active:translate-y-0.5 cursor-pointer ${
                   speakingId === `vi-${currentCard.id}`
                     ? "bg-amber-600 border-amber-800 text-white ring-4 ring-amber-200"
                     : "bg-amber-500 border-amber-700 text-white hover:bg-amber-600"
@@ -1074,25 +978,6 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
               >
                 <Volume2 className="h-5 w-5" />
                 <span>🇻🇳 Tiếng Việt</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  handleSpeakBilingual(
-                    currentCard.word,
-                    currentCard.meaningVi,
-                    `bi-${currentCard.id}`
-                  )
-                }
-                className={`inline-flex items-center justify-center gap-2 rounded-2xl border-b-4 px-4 py-3.5 text-sm font-black transition-all active:translate-y-0.5 cursor-pointer ${
-                  speakingId === `bi-${currentCard.id}`
-                    ? "bg-emerald-600 border-emerald-800 text-white ring-4 ring-emerald-200"
-                    : "bg-emerald-500 border-emerald-700 text-white hover:bg-emerald-600"
-                }`}
-              >
-                <Headphones className="h-5 w-5" />
-                <span>🎧 Anh → Việt</span>
               </button>
             </div>
 
@@ -1192,47 +1077,43 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-                📖 Truyện kể song ngữ
+                📖 Truyện kể của bé
               </h2>
               <p className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400">
-                Bấm Phát để nghe kể từng câu Tiếng Anh kèm lời dịch Tiếng Việt
+                Chọn nghe toàn bộ truyện bằng Tiếng Anh hoặc Tiếng Việt
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setStoryBilingual((prev) => !prev)}
-                className={`rounded-2xl border-2 px-3.5 py-2 text-xs font-extrabold cursor-pointer ${
-                  storyBilingual
-                    ? "border-amber-300 bg-amber-50 dark:bg-amber-950 text-amber-800 dark:text-amber-300"
-                    : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300"
-                }`}
-              >
-                {storyBilingual
-                  ? "🇻🇳 Đọc kèm tiếng Việt: BẬT"
-                  : "Chỉ đọc tiếng Anh"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  isStoryPlaying ? stopAllAudio() : playStoryFrom(0)
-                }
-                className="inline-flex items-center gap-2 rounded-2xl bg-orange-500 border-b-4 border-orange-700 px-5 py-2.5 text-sm font-black text-white hover:bg-orange-600 active:translate-y-0.5 cursor-pointer"
-              >
-                {isStoryPlaying ? (
-                  <>
-                    <Pause className="h-4 w-4" />
-                    Tạm dừng
-                  </>
-                ) : (
-                  <>
+              {isStoryPlaying ? (
+                <button
+                  type="button"
+                  onClick={stopAllAudio}
+                  className="inline-flex items-center gap-2 rounded-2xl bg-rose-500 border-b-4 border-rose-700 px-5 py-2.5 text-sm font-black text-white hover:bg-rose-600 active:translate-y-0.5 cursor-pointer"
+                >
+                  <Pause className="h-4 w-4" />
+                  Tạm dừng ({storyLangMode === "en" ? "Tiếng Anh" : "Tiếng Việt"})
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => playStoryFrom(0, "en")}
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-4 py-2.5 text-xs sm:text-sm font-black text-white hover:bg-sky-600 active:translate-y-0.5 cursor-pointer"
+                  >
                     <Play className="h-4 w-4" />
-                    Nghe kể chuyện
-                  </>
-                )}
-              </button>
+                    🔊 Nghe Tiếng Anh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => playStoryFrom(0, "vi")}
+                    className="inline-flex items-center gap-1.5 rounded-2xl bg-amber-500 border-b-4 border-amber-700 px-4 py-2.5 text-xs sm:text-sm font-black text-white hover:bg-amber-600 active:translate-y-0.5 cursor-pointer"
+                  >
+                    <Play className="h-4 w-4" />
+                    🇻🇳 Nghe Tiếng Việt
+                  </button>
+                </>
+              )}
             </div>
           </div>
 

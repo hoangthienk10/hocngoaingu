@@ -14,7 +14,6 @@ import {
   ExternalLink,
   Gift,
   GraduationCap,
-  Headphones,
   Heart,
   Lock,
   Megaphone,
@@ -35,7 +34,6 @@ import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
 import {
   prefetchTtsBatch,
-  speakBilingual,
   speakEnglish,
   speakVietnamese,
 } from "@/lib/speech";
@@ -707,8 +705,8 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
             <button
               type="button"
               onClick={() =>
-                speakBilingual(spotlightItem.word, spotlightItem.vi, {
-                  enRate: 0.78,
+                speakEnglish(spotlightItem.word, {
+                  rate: 0.78,
                   onStart: () => setSpeakingSpotlight(true),
                   onEnd: () => setSpeakingSpotlight(false),
                   onError: () => setSpeakingSpotlight(false),
@@ -732,36 +730,24 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
               </span>
             </button>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() =>
                   speakEnglish(spotlightItem.word, { rate: 0.78 })
                 }
-                className="inline-flex items-center justify-center gap-1 rounded-xl bg-sky-500 border-b-4 border-sky-700 py-2 text-xs font-black text-white hover:bg-sky-600 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-500 border-b-4 border-sky-700 py-2.5 text-sm font-black text-white hover:bg-sky-600 cursor-pointer"
               >
-                <Volume2 className="h-3.5 w-3.5" />
-                Anh
+                <Volume2 className="h-4 w-4" />
+                🔊 Tiếng Anh
               </button>
               <button
                 type="button"
                 onClick={() => speakVietnamese(spotlightItem.vi)}
-                className="inline-flex items-center justify-center gap-1 rounded-xl bg-amber-500 border-b-4 border-amber-700 py-2 text-xs font-black text-white hover:bg-amber-600 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 border-b-4 border-amber-700 py-2.5 text-sm font-black text-white hover:bg-amber-600 cursor-pointer"
               >
-                <Volume2 className="h-3.5 w-3.5" />
-                Việt
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  speakBilingual(spotlightItem.word, spotlightItem.vi, {
-                    enRate: 0.78,
-                  })
-                }
-                className="inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-500 border-b-4 border-emerald-700 py-2 text-xs font-black text-white hover:bg-emerald-600 cursor-pointer"
-              >
-                <Headphones className="h-3.5 w-3.5" />
-                Anh-Việt
+                <Volume2 className="h-4 w-4" />
+                🇻🇳 Tiếng Việt
               </button>
             </div>
           </div>
