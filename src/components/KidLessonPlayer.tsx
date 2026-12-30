@@ -25,6 +25,7 @@ import {
   LetterTileSpelling,
   VoiceRepeatButton,
 } from "@/components/KidInteractiveExtras";
+import { KidVocabVisual } from "@/components/KidVocabVisual";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
 import {
@@ -1000,14 +1001,13 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                 />
               </svg>
 
-              <span
-                role="img"
-                aria-label={currentCard.meaningVi}
-                className="text-[104px] sm:text-[124px] leading-none select-none drop-shadow-sm"
-              >
-                {currentCard.emoji}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 dark:bg-sky-950 px-3 py-0.5 text-[11px] font-extrabold text-sky-700 dark:text-sky-300">
+              <KidVocabVisual
+                word={currentCard.word}
+                emoji={currentCard.emoji}
+                label={currentCard.meaningVi}
+                size="lg"
+              />
+              <span className="relative z-10 inline-flex items-center gap-1 rounded-full bg-sky-50 dark:bg-sky-950 px-3 py-0.5 text-[11px] font-extrabold text-sky-700 dark:text-sky-300">
                 <Volume2 className="h-3.5 w-3.5" />
                 Chạm vào hình để nghe Anh – Việt
               </span>
@@ -1407,8 +1407,13 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                 </h2>
 
                 {currentQuiz.visualEmoji && (
-                  <div className="mx-auto flex h-28 w-28 items-center justify-center rounded-3xl bg-amber-50 dark:bg-slate-800 border-2 border-amber-200 dark:border-slate-700 text-7xl shadow-xs">
-                    {currentQuiz.visualEmoji}
+                  <div className="mx-auto flex h-32 w-40 items-center justify-center rounded-3xl bg-amber-50 dark:bg-slate-800 border-2 border-amber-200 dark:border-slate-700 p-2 shadow-xs">
+                    <KidVocabVisual
+                      word={currentQuiz.correctLabel}
+                      emoji={currentQuiz.visualEmoji}
+                      label={currentQuiz.correctLabel}
+                      size="md"
+                    />
                   </div>
                 )}
 
@@ -1480,9 +1485,12 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                       } ${cls}`}
                     >
                       {opt.emoji && (
-                        <span className="text-5xl sm:text-6xl">
-                          {opt.emoji}
-                        </span>
+                        <KidVocabVisual
+                          word={opt.label}
+                          emoji={opt.emoji}
+                          label={opt.label}
+                          size="sm"
+                        />
                       )}
                       <span className="text-lg sm:text-xl font-black">
                         {opt.label}

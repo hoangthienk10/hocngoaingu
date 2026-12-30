@@ -30,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { FacebookCommunitySection } from "@/components/FacebookCommunityButton";
+import { KidVocabVisual } from "@/components/KidVocabVisual";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
 import {
@@ -717,9 +718,12 @@ export function KidsHomeClient({ baseLessons }: KidsHomeClientProps) {
                 spotlightItem.bg
               } ${speakingSpotlight ? "ring-4 ring-sky-300 scale-[1.01]" : ""}`}
             >
-              <span className="text-7xl leading-none">
-                {spotlightItem.emoji}
-              </span>
+              <KidVocabVisual
+                word={spotlightItem.word}
+                emoji={spotlightItem.emoji}
+                label={spotlightItem.vi}
+                size="md"
+              />
               <span className="text-2xl font-black text-slate-900 mt-1">
                 {spotlightItem.word}
               </span>

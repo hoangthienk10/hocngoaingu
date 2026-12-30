@@ -23,7 +23,7 @@
           "id": "l35-1-v1",
           "word": "Spring",
           "ipa": "/sprɪŋ/",
-          "emoji": "🌸",
+          "emoji": "🌷",
           "meaningVi": "Mùa xuân",
           "exampleEn": "Flowers bloom everywhere in warm spring.",
           "exampleVi": "Hoa nở rực rỡ khắp nơi vào mùa xuân ấm áp.",
@@ -33,7 +33,7 @@
           "id": "l35-1-v2",
           "word": "Summer",
           "ipa": "/ˈsʌm.ər/",
-          "emoji": "☀️",
+          "emoji": "🏖️",
           "meaningVi": "Mùa hè",
           "exampleEn": "We go swimming at the beach in summer.",
           "exampleVi": "Chúng em đi tắm biển vào dịp nghỉ hè.",
@@ -53,7 +53,7 @@
           "id": "l35-1-v4",
           "word": "Winter",
           "ipa": "/ˈwɪn.tər/",
-          "emoji": "❄️",
+          "emoji": "⛄",
           "meaningVi": "Mùa đông",
           "exampleEn": "We wear cozy scarves during cold winter.",
           "exampleVi": "Chúng em quàng khăn ấm trong mùa đông lạnh giá.",
@@ -102,7 +102,7 @@
           "options": [
             {
               "label": "Summer",
-              "emoji": "☀️"
+              "emoji": "🏖️"
             },
             {
               "label": "Autumn",
@@ -110,11 +110,11 @@
             },
             {
               "label": "Winter",
-              "emoji": "❄️"
+              "emoji": "⛄"
             },
             {
               "label": "Spring",
-              "emoji": "🌸"
+              "emoji": "🌷"
             }
           ],
           "correctLabel": "Spring",
@@ -124,7 +124,7 @@
           "id": "l35-1-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh mùa hè trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "☀️",
+          "visualEmoji": "🏖️",
           "options": [
             {
               "label": "Autumn",
@@ -132,15 +132,15 @@
             },
             {
               "label": "Winter",
-              "emoji": "❄️"
+              "emoji": "⛄"
             },
             {
               "label": "Summer",
-              "emoji": "☀️"
+              "emoji": "🏖️"
             },
             {
               "label": "Spring",
-              "emoji": "🌸"
+              "emoji": "🌷"
             }
           ],
           "correctLabel": "Summer",
@@ -154,7 +154,7 @@
           "options": [
             {
               "label": "Winter",
-              "emoji": "❄️"
+              "emoji": "⛄"
             },
             {
               "label": "Autumn",
@@ -162,11 +162,11 @@
             },
             {
               "label": "Spring",
-              "emoji": "🌸"
+              "emoji": "🌷"
             },
             {
               "label": "Summer",
-              "emoji": "☀️"
+              "emoji": "🏖️"
             }
           ],
           "correctLabel": "Autumn",
@@ -176,19 +176,19 @@
           "id": "l35-1-q4",
           "mode": "picture_word",
           "promptVi": "Từ tiếng Anh nào có nghĩa là mùa đông?",
-          "visualEmoji": "❄️",
+          "visualEmoji": "⛄",
           "options": [
             {
               "label": "Winter",
-              "emoji": "❄️"
+              "emoji": "⛄"
             },
             {
               "label": "Spring",
-              "emoji": "🌸"
+              "emoji": "🌷"
             },
             {
               "label": "Summer",
-              "emoji": "☀️"
+              "emoji": "🏖️"
             },
             {
               "label": "Autumn",
@@ -225,7 +225,7 @@
           "id": "l35-2-v2",
           "word": "Forest",
           "ipa": "/ˈfɒr.ɪst/",
-          "emoji": "🌲",
+          "emoji": "🪵",
           "meaningVi": "Khu rừng",
           "exampleEn": "Green forests give us fresh air to breathe.",
           "exampleVi": "Những khu rừng xanh mang lại bầu không khí trong lành.",
@@ -235,7 +235,7 @@
           "id": "l35-2-v3",
           "word": "River",
           "ipa": "/ˈrɪv.ər/",
-          "emoji": "🏞️",
+          "emoji": "🛶",
           "meaningVi": "Dòng sông",
           "exampleEn": "Keep our rivers clean and free of trash.",
           "exampleVi": "Hãy giữ cho những dòng sông luôn sạch đẹp.",
@@ -294,11 +294,11 @@
           "options": [
             {
               "label": "Forest",
-              "emoji": "🌲"
+              "emoji": "🪵"
             },
             {
               "label": "River",
-              "emoji": "🏞️"
+              "emoji": "🛶"
             },
             {
               "label": "Clean",
@@ -316,11 +316,11 @@
           "id": "l35-2-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh khu rừng trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "🌲",
+          "visualEmoji": "🪵",
           "options": [
             {
               "label": "River",
-              "emoji": "🏞️"
+              "emoji": "🛶"
             },
             {
               "label": "Clean",
@@ -328,7 +328,7 @@
             },
             {
               "label": "Forest",
-              "emoji": "🌲"
+              "emoji": "🪵"
             },
             {
               "label": "Recycle",
@@ -350,7 +350,7 @@
             },
             {
               "label": "River",
-              "emoji": "🏞️"
+              "emoji": "🛶"
             },
             {
               "label": "Recycle",
@@ -358,7 +358,7 @@
             },
             {
               "label": "Forest",
-              "emoji": "🌲"
+              "emoji": "🪵"
             }
           ],
           "correctLabel": "River",
@@ -380,11 +380,11 @@
             },
             {
               "label": "Forest",
-              "emoji": "🌲"
+              "emoji": "🪵"
             },
             {
               "label": "River",
-              "emoji": "🏞️"
+              "emoji": "🛶"
             }
           ],
           "correctLabel": "Clean",
@@ -417,7 +417,7 @@
           "id": "l35-3-v2",
           "word": "Waterfall",
           "ipa": "/ˈwɔː.tər.fɔːl/",
-          "emoji": "💧",
+          "emoji": "🏞️",
           "meaningVi": "Thác nước",
           "exampleEn": "The cool waterfall shines in the sunlight.",
           "exampleVi": "Dòng thác mát lạnh lấp lánh dưới ánh nắng.",
@@ -437,7 +437,7 @@
           "id": "l35-3-v4",
           "word": "Beach",
           "ipa": "/biːtʃ/",
-          "emoji": "🏖️",
+          "emoji": "🐚",
           "meaningVi": "Bãi biển",
           "exampleEn": "We build sandcastles on the sunny beach.",
           "exampleVi": "Chúng em xây lâu đài cát trên bãi biển đầy nắng.",
@@ -486,7 +486,7 @@
           "options": [
             {
               "label": "Waterfall",
-              "emoji": "💧"
+              "emoji": "🏞️"
             },
             {
               "label": "Island",
@@ -494,7 +494,7 @@
             },
             {
               "label": "Beach",
-              "emoji": "🏖️"
+              "emoji": "🐚"
             },
             {
               "label": "Mountain",
@@ -508,7 +508,7 @@
           "id": "l35-3-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh thác nước trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "💧",
+          "visualEmoji": "🏞️",
           "options": [
             {
               "label": "Island",
@@ -516,11 +516,11 @@
             },
             {
               "label": "Beach",
-              "emoji": "🏖️"
+              "emoji": "🐚"
             },
             {
               "label": "Waterfall",
-              "emoji": "💧"
+              "emoji": "🏞️"
             },
             {
               "label": "Mountain",
@@ -538,7 +538,7 @@
           "options": [
             {
               "label": "Beach",
-              "emoji": "🏖️"
+              "emoji": "🐚"
             },
             {
               "label": "Island",
@@ -550,7 +550,7 @@
             },
             {
               "label": "Waterfall",
-              "emoji": "💧"
+              "emoji": "🏞️"
             }
           ],
           "correctLabel": "Island",
@@ -560,11 +560,11 @@
           "id": "l35-3-q4",
           "mode": "picture_word",
           "promptVi": "Từ tiếng Anh nào có nghĩa là bãi biển?",
-          "visualEmoji": "🏖️",
+          "visualEmoji": "🐚",
           "options": [
             {
               "label": "Beach",
-              "emoji": "🏖️"
+              "emoji": "🐚"
             },
             {
               "label": "Mountain",
@@ -572,7 +572,7 @@
             },
             {
               "label": "Waterfall",
-              "emoji": "💧"
+              "emoji": "🏞️"
             },
             {
               "label": "Island",
@@ -599,7 +599,7 @@
           "id": "l35-4-v1",
           "word": "Wake up",
           "ipa": "/weɪk ʌp/",
-          "emoji": "🌅",
+          "emoji": "🐓",
           "meaningVi": "Thức dậy",
           "exampleEn": "I wake up early at six thirty.",
           "exampleVi": "Em thức dậy thật sớm lúc sáu giờ ba mươi.",
@@ -690,7 +690,7 @@
             },
             {
               "label": "Wake up",
-              "emoji": "🌅"
+              "emoji": "🐓"
             }
           ],
           "correctLabel": "Wake up",
@@ -716,7 +716,7 @@
             },
             {
               "label": "Wake up",
-              "emoji": "🌅"
+              "emoji": "🐓"
             }
           ],
           "correctLabel": "Brush teeth",
@@ -738,7 +738,7 @@
             },
             {
               "label": "Wake up",
-              "emoji": "🌅"
+              "emoji": "🐓"
             },
             {
               "label": "Brush teeth",
@@ -760,7 +760,7 @@
             },
             {
               "label": "Wake up",
-              "emoji": "🌅"
+              "emoji": "🐓"
             },
             {
               "label": "Brush teeth",
@@ -791,7 +791,7 @@
           "id": "l35-5-v1",
           "word": "English",
           "ipa": "/ˈɪŋ.ɡlɪʃ/",
-          "emoji": "🗣️",
+          "emoji": "🔤",
           "meaningVi": "Môn Tiếng Anh",
           "exampleEn": "I enjoy speaking English with my classmates.",
           "exampleVi": "Em rất thích thực hành nói tiếng Anh cùng các bạn.",
@@ -821,7 +821,7 @@
           "id": "l35-5-v4",
           "word": "Art",
           "ipa": "/ɑːrt/",
-          "emoji": "🎨",
+          "emoji": "🖼️",
           "meaningVi": "Môn Mỹ thuật",
           "exampleEn": "I paint landscapes during art class.",
           "exampleVi": "Em vẽ tranh phong cảnh trong tiết Mỹ thuật.",
@@ -878,11 +878,11 @@
             },
             {
               "label": "Art",
-              "emoji": "🎨"
+              "emoji": "🖼️"
             },
             {
               "label": "English",
-              "emoji": "🗣️"
+              "emoji": "🔤"
             }
           ],
           "correctLabel": "English",
@@ -900,7 +900,7 @@
             },
             {
               "label": "Art",
-              "emoji": "🎨"
+              "emoji": "🖼️"
             },
             {
               "label": "Math",
@@ -908,7 +908,7 @@
             },
             {
               "label": "English",
-              "emoji": "🗣️"
+              "emoji": "🔤"
             }
           ],
           "correctLabel": "Math",
@@ -922,7 +922,7 @@
           "options": [
             {
               "label": "Art",
-              "emoji": "🎨"
+              "emoji": "🖼️"
             },
             {
               "label": "Science",
@@ -930,7 +930,7 @@
             },
             {
               "label": "English",
-              "emoji": "🗣️"
+              "emoji": "🔤"
             },
             {
               "label": "Math",
@@ -944,15 +944,15 @@
           "id": "l35-5-q4",
           "mode": "picture_word",
           "promptVi": "Từ tiếng Anh nào có nghĩa là môn mỹ thuật?",
-          "visualEmoji": "🎨",
+          "visualEmoji": "🖼️",
           "options": [
             {
               "label": "Art",
-              "emoji": "🎨"
+              "emoji": "🖼️"
             },
             {
               "label": "English",
-              "emoji": "🗣️"
+              "emoji": "🔤"
             },
             {
               "label": "Math",
@@ -983,7 +983,7 @@
           "id": "l35-6-v1",
           "word": "Reading",
           "ipa": "/ˈriː.dɪŋ/",
-          "emoji": "📚",
+          "emoji": "📖",
           "meaningVi": "Đọc sách",
           "exampleEn": "Reading adventure books opens new worlds.",
           "exampleVi": "Đọc sách phiêu lưu mở ra bao thế giới mới lạ.",
@@ -1074,7 +1074,7 @@
             },
             {
               "label": "Reading",
-              "emoji": "📚"
+              "emoji": "📖"
             }
           ],
           "correctLabel": "Reading",
@@ -1100,7 +1100,7 @@
             },
             {
               "label": "Reading",
-              "emoji": "📚"
+              "emoji": "📖"
             }
           ],
           "correctLabel": "Swimming",
@@ -1122,7 +1122,7 @@
             },
             {
               "label": "Reading",
-              "emoji": "📚"
+              "emoji": "📖"
             },
             {
               "label": "Swimming",
@@ -1144,7 +1144,7 @@
             },
             {
               "label": "Reading",
-              "emoji": "📚"
+              "emoji": "📖"
             },
             {
               "label": "Swimming",
@@ -1397,7 +1397,7 @@
           "id": "l35-8-v4",
           "word": "Park",
           "ipa": "/pɑːrk/",
-          "emoji": "🌳",
+          "emoji": "⛲",
           "meaningVi": "Công viên",
           "exampleEn": "Families take a walk in the green park.",
           "exampleVi": "Các gia đình đi dạo mát trong công viên xanh.",
@@ -1454,7 +1454,7 @@
             },
             {
               "label": "Park",
-              "emoji": "🌳"
+              "emoji": "⛲"
             },
             {
               "label": "Library",
@@ -1476,7 +1476,7 @@
             },
             {
               "label": "Park",
-              "emoji": "🌳"
+              "emoji": "⛲"
             },
             {
               "label": "Hospital",
@@ -1498,7 +1498,7 @@
           "options": [
             {
               "label": "Park",
-              "emoji": "🌳"
+              "emoji": "⛲"
             },
             {
               "label": "Museum",
@@ -1520,11 +1520,11 @@
           "id": "l35-8-q4",
           "mode": "picture_word",
           "promptVi": "Từ tiếng Anh nào có nghĩa là công viên?",
-          "visualEmoji": "🌳",
+          "visualEmoji": "⛲",
           "options": [
             {
               "label": "Park",
-              "emoji": "🌳"
+              "emoji": "⛲"
             },
             {
               "label": "Library",
@@ -1751,7 +1751,7 @@
           "id": "l35-10-v1",
           "word": "Exercise",
           "ipa": "/ˈek.sər.saɪz/",
-          "emoji": "🤸",
+          "emoji": "🏋️",
           "meaningVi": "Tập thể dục",
           "exampleEn": "Morning exercise makes me feel strong.",
           "exampleVi": "Tập thể dục buổi sáng giúp em thêm dẻo dai.",
@@ -1771,7 +1771,7 @@
           "id": "l35-10-v3",
           "word": "Vitamin",
           "ipa": "/ˈvaɪ.tə.mɪn/",
-          "emoji": "🍊",
+          "emoji": "💊",
           "meaningVi": "Chất bổ dưỡng",
           "exampleEn": "Oranges give us lots of natural vitamins.",
           "exampleVi": "Quả cam cung cấp rất nhiều chất bổ dưỡng tự nhiên.",
@@ -1781,7 +1781,7 @@
           "id": "l35-10-v4",
           "word": "Rest",
           "ipa": "/rest/",
-          "emoji": "🛋️",
+          "emoji": "😌",
           "meaningVi": "Nghỉ ngơi",
           "exampleEn": "Take a short rest after studying hard.",
           "exampleVi": "Hãy nghỉ ngơi một chút sau giờ học chăm chỉ.",
@@ -1834,15 +1834,15 @@
             },
             {
               "label": "Vitamin",
-              "emoji": "🍊"
+              "emoji": "💊"
             },
             {
               "label": "Rest",
-              "emoji": "🛋️"
+              "emoji": "😌"
             },
             {
               "label": "Exercise",
-              "emoji": "🤸"
+              "emoji": "🏋️"
             }
           ],
           "correctLabel": "Exercise",
@@ -1856,11 +1856,11 @@
           "options": [
             {
               "label": "Vitamin",
-              "emoji": "🍊"
+              "emoji": "💊"
             },
             {
               "label": "Rest",
-              "emoji": "🛋️"
+              "emoji": "😌"
             },
             {
               "label": "Vegetable",
@@ -1868,7 +1868,7 @@
             },
             {
               "label": "Exercise",
-              "emoji": "🤸"
+              "emoji": "🏋️"
             }
           ],
           "correctLabel": "Vegetable",
@@ -1882,15 +1882,15 @@
           "options": [
             {
               "label": "Rest",
-              "emoji": "🛋️"
+              "emoji": "😌"
             },
             {
               "label": "Vitamin",
-              "emoji": "🍊"
+              "emoji": "💊"
             },
             {
               "label": "Exercise",
-              "emoji": "🤸"
+              "emoji": "🏋️"
             },
             {
               "label": "Vegetable",
@@ -1904,15 +1904,15 @@
           "id": "l35-10-q4",
           "mode": "picture_word",
           "promptVi": "Từ tiếng Anh nào có nghĩa là nghỉ ngơi?",
-          "visualEmoji": "🛋️",
+          "visualEmoji": "😌",
           "options": [
             {
               "label": "Rest",
-              "emoji": "🛋️"
+              "emoji": "😌"
             },
             {
               "label": "Exercise",
-              "emoji": "🤸"
+              "emoji": "🏋️"
             },
             {
               "label": "Vegetable",
@@ -1920,7 +1920,7 @@
             },
             {
               "label": "Vitamin",
-              "emoji": "🍊"
+              "emoji": "💊"
             }
           ],
           "correctLabel": "Rest",
@@ -2145,7 +2145,7 @@
           "id": "l35-12-v2",
           "word": "Brave",
           "ipa": "/breɪv/",
-          "emoji": "🦁",
+          "emoji": "🛡️",
           "meaningVi": "Dũng cảm",
           "exampleEn": "Be brave when trying something new.",
           "exampleVi": "Hãy thật dũng cảm khi thử làm những điều mới mẻ.",
@@ -2155,7 +2155,7 @@
           "id": "l35-12-v3",
           "word": "Kind",
           "ipa": "/kaɪnd/",
-          "emoji": "💖",
+          "emoji": "🤲",
           "meaningVi": "Tốt bụng",
           "exampleEn": "Kind children always help people around them.",
           "exampleVi": "Những bạn nhỏ tốt bụng luôn sẵn sàng giúp đỡ mọi người.",
@@ -2214,11 +2214,11 @@
           "options": [
             {
               "label": "Brave",
-              "emoji": "🦁"
+              "emoji": "🛡️"
             },
             {
               "label": "Kind",
-              "emoji": "💖"
+              "emoji": "🤲"
             },
             {
               "label": "Curious",
@@ -2236,11 +2236,11 @@
           "id": "l35-12-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh dũng cảm trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "🦁",
+          "visualEmoji": "🛡️",
           "options": [
             {
               "label": "Kind",
-              "emoji": "💖"
+              "emoji": "🤲"
             },
             {
               "label": "Curious",
@@ -2248,7 +2248,7 @@
             },
             {
               "label": "Brave",
-              "emoji": "🦁"
+              "emoji": "🛡️"
             },
             {
               "label": "Friendly",
@@ -2270,7 +2270,7 @@
             },
             {
               "label": "Kind",
-              "emoji": "💖"
+              "emoji": "🤲"
             },
             {
               "label": "Friendly",
@@ -2278,7 +2278,7 @@
             },
             {
               "label": "Brave",
-              "emoji": "🦁"
+              "emoji": "🛡️"
             }
           ],
           "correctLabel": "Kind",
@@ -2300,11 +2300,11 @@
             },
             {
               "label": "Brave",
-              "emoji": "🦁"
+              "emoji": "🛡️"
             },
             {
               "label": "Kind",
-              "emoji": "💖"
+              "emoji": "🤲"
             }
           ],
           "correctLabel": "Curious",
@@ -2529,7 +2529,7 @@
           "id": "l35-14-v2",
           "word": "Coral",
           "ipa": "/ˈkɒr.əl/",
-          "emoji": "🪸",
+          "emoji": "🐠",
           "meaningVi": "San hô",
           "exampleEn": "Colorful fish live among the coral reefs.",
           "exampleVi": "Những đàn cá rực rỡ sống quanh các rặng san hô.",
@@ -2598,7 +2598,7 @@
           "options": [
             {
               "label": "Coral",
-              "emoji": "🪸"
+              "emoji": "🐠"
             },
             {
               "label": "Shark",
@@ -2620,7 +2620,7 @@
           "id": "l35-14-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh san hô trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "🪸",
+          "visualEmoji": "🐠",
           "options": [
             {
               "label": "Shark",
@@ -2632,7 +2632,7 @@
             },
             {
               "label": "Coral",
-              "emoji": "🪸"
+              "emoji": "🐠"
             },
             {
               "label": "Ocean",
@@ -2662,7 +2662,7 @@
             },
             {
               "label": "Coral",
-              "emoji": "🪸"
+              "emoji": "🐠"
             }
           ],
           "correctLabel": "Shark",
@@ -2684,7 +2684,7 @@
             },
             {
               "label": "Coral",
-              "emoji": "🪸"
+              "emoji": "🐠"
             },
             {
               "label": "Shark",

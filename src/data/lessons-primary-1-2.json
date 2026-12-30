@@ -23,7 +23,7 @@
           "id": "l12-1-v1",
           "word": "Mother",
           "ipa": "/ˈmʌð.ər/",
-          "emoji": "👩",
+          "emoji": "👩‍💼",
           "meaningVi": "Mẹ",
           "exampleEn": "My mother cooks delicious meals for us.",
           "exampleVi": "Mẹ của em nấu những bữa ăn thật ngon.",
@@ -33,7 +33,7 @@
           "id": "l12-1-v2",
           "word": "Father",
           "ipa": "/ˈfɑː.ðər/",
-          "emoji": "👨",
+          "emoji": "👨‍💼",
           "meaningVi": "Bố",
           "exampleEn": "My father reads books with me every night.",
           "exampleVi": "Bố đọc sách cùng em vào mỗi buổi tối.",
@@ -63,7 +63,7 @@
           "id": "l12-1-v5",
           "word": "Grandmother",
           "ipa": "/ˈɡræn.mʌð.ər/",
-          "emoji": "👵",
+          "emoji": "🧓",
           "meaningVi": "Bà",
           "exampleEn": "My grandmother loves planting green flowers.",
           "exampleVi": "Bà của em rất thích trồng hoa trong vườn.",
@@ -102,7 +102,7 @@
           "options": [
             {
               "label": "Father",
-              "emoji": "👨"
+              "emoji": "👨‍💼"
             },
             {
               "label": "Sister",
@@ -114,7 +114,7 @@
             },
             {
               "label": "Mother",
-              "emoji": "👩"
+              "emoji": "👩‍💼"
             }
           ],
           "correctLabel": "Mother",
@@ -124,7 +124,7 @@
           "id": "l12-1-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh bố trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "👨",
+          "visualEmoji": "👨‍💼",
           "options": [
             {
               "label": "Sister",
@@ -136,11 +136,11 @@
             },
             {
               "label": "Father",
-              "emoji": "👨"
+              "emoji": "👨‍💼"
             },
             {
               "label": "Mother",
-              "emoji": "👩"
+              "emoji": "👩‍💼"
             }
           ],
           "correctLabel": "Father",
@@ -162,11 +162,11 @@
             },
             {
               "label": "Mother",
-              "emoji": "👩"
+              "emoji": "👩‍💼"
             },
             {
               "label": "Father",
-              "emoji": "👨"
+              "emoji": "👨‍💼"
             }
           ],
           "correctLabel": "Sister",
@@ -184,11 +184,11 @@
             },
             {
               "label": "Mother",
-              "emoji": "👩"
+              "emoji": "👩‍💼"
             },
             {
               "label": "Father",
-              "emoji": "👨"
+              "emoji": "👨‍💼"
             },
             {
               "label": "Sister",
@@ -225,7 +225,7 @@
           "id": "l12-2-v2",
           "word": "Bedroom",
           "ipa": "/ˈbed.ruːm/",
-          "emoji": "🛏️",
+          "emoji": "🛌",
           "meaningVi": "Phòng ngủ",
           "exampleEn": "My bedroom is neat and very cozy.",
           "exampleVi": "Phòng ngủ của em thật gọn gàng và ấm cúng.",
@@ -255,7 +255,7 @@
           "id": "l12-2-v5",
           "word": "Garden",
           "ipa": "/ˈɡɑːr.dən/",
-          "emoji": "🌷",
+          "emoji": "🪴",
           "meaningVi": "Khu vườn",
           "exampleEn": "Many colorful flowers bloom in our garden.",
           "exampleVi": "Nhiều bông hoa rực rỡ nở trong khu vườn nhà em.",
@@ -294,7 +294,7 @@
           "options": [
             {
               "label": "Bedroom",
-              "emoji": "🛏️"
+              "emoji": "🛌"
             },
             {
               "label": "Kitchen",
@@ -316,7 +316,7 @@
           "id": "l12-2-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh phòng ngủ trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "🛏️",
+          "visualEmoji": "🛌",
           "options": [
             {
               "label": "Kitchen",
@@ -328,7 +328,7 @@
             },
             {
               "label": "Bedroom",
-              "emoji": "🛏️"
+              "emoji": "🛌"
             },
             {
               "label": "Living room",
@@ -358,7 +358,7 @@
             },
             {
               "label": "Bedroom",
-              "emoji": "🛏️"
+              "emoji": "🛌"
             }
           ],
           "correctLabel": "Kitchen",
@@ -380,7 +380,7 @@
             },
             {
               "label": "Bedroom",
-              "emoji": "🛏️"
+              "emoji": "🛌"
             },
             {
               "label": "Kitchen",
@@ -407,7 +407,7 @@
           "id": "l12-3-v1",
           "word": "Table",
           "ipa": "/ˈteɪ.bəl/",
-          "emoji": "🪵",
+          "emoji": "🍽️",
           "meaningVi": "Cái bàn",
           "exampleEn": "There is a vase of flowers on the table.",
           "exampleVi": "Có một bình hoa tươi đặt trên cái bàn.",
@@ -417,7 +417,7 @@
           "id": "l12-3-v2",
           "word": "Chair",
           "ipa": "/tʃer/",
-          "emoji": "🪑",
+          "emoji": "💺",
           "meaningVi": "Cái ghế",
           "exampleEn": "Please sit nicely on your wooden chair.",
           "exampleVi": "Em hãy ngồi ngay ngắn trên chiếc ghế gỗ nhé.",
@@ -486,7 +486,7 @@
           "options": [
             {
               "label": "Chair",
-              "emoji": "🪑"
+              "emoji": "💺"
             },
             {
               "label": "Bed",
@@ -498,7 +498,7 @@
             },
             {
               "label": "Table",
-              "emoji": "🪵"
+              "emoji": "🍽️"
             }
           ],
           "correctLabel": "Table",
@@ -508,7 +508,7 @@
           "id": "l12-3-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh cái ghế trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "🪑",
+          "visualEmoji": "💺",
           "options": [
             {
               "label": "Bed",
@@ -520,11 +520,11 @@
             },
             {
               "label": "Chair",
-              "emoji": "🪑"
+              "emoji": "💺"
             },
             {
               "label": "Table",
-              "emoji": "🪵"
+              "emoji": "🍽️"
             }
           ],
           "correctLabel": "Chair",
@@ -546,11 +546,11 @@
             },
             {
               "label": "Table",
-              "emoji": "🪵"
+              "emoji": "🍽️"
             },
             {
               "label": "Chair",
-              "emoji": "🪑"
+              "emoji": "💺"
             }
           ],
           "correctLabel": "Bed",
@@ -568,11 +568,11 @@
             },
             {
               "label": "Table",
-              "emoji": "🪵"
+              "emoji": "🍽️"
             },
             {
               "label": "Chair",
-              "emoji": "🪑"
+              "emoji": "💺"
             },
             {
               "label": "Bed",
@@ -599,7 +599,7 @@
           "id": "l12-4-v1",
           "word": "Book",
           "ipa": "/bʊk/",
-          "emoji": "📚",
+          "emoji": "📘",
           "meaningVi": "Quyển sách",
           "exampleEn": "I have a new English book.",
           "exampleVi": "Em có một quyển sách tiếng Anh mới tinh.",
@@ -690,7 +690,7 @@
             },
             {
               "label": "Book",
-              "emoji": "📚"
+              "emoji": "📘"
             }
           ],
           "correctLabel": "Book",
@@ -716,7 +716,7 @@
             },
             {
               "label": "Book",
-              "emoji": "📚"
+              "emoji": "📘"
             }
           ],
           "correctLabel": "Pencil",
@@ -738,7 +738,7 @@
             },
             {
               "label": "Book",
-              "emoji": "📚"
+              "emoji": "📘"
             },
             {
               "label": "Pencil",
@@ -760,7 +760,7 @@
             },
             {
               "label": "Book",
-              "emoji": "📚"
+              "emoji": "📘"
             },
             {
               "label": "Pencil",
@@ -821,7 +821,7 @@
           "id": "l12-5-v4",
           "word": "Desk",
           "ipa": "/desk/",
-          "emoji": "🪑",
+          "emoji": "🖥️",
           "meaningVi": "Bàn học",
           "exampleEn": "My notebooks are tidy on the desk.",
           "exampleVi": "Những quyển vở của em xếp ngay ngắn trên bàn học.",
@@ -878,7 +878,7 @@
             },
             {
               "label": "Desk",
-              "emoji": "🪑"
+              "emoji": "🖥️"
             },
             {
               "label": "Teacher",
@@ -900,7 +900,7 @@
             },
             {
               "label": "Desk",
-              "emoji": "🪑"
+              "emoji": "🖥️"
             },
             {
               "label": "Student",
@@ -922,7 +922,7 @@
           "options": [
             {
               "label": "Desk",
-              "emoji": "🪑"
+              "emoji": "🖥️"
             },
             {
               "label": "Board",
@@ -944,11 +944,11 @@
           "id": "l12-5-q4",
           "mode": "picture_word",
           "promptVi": "Từ tiếng Anh nào có nghĩa là bàn học?",
-          "visualEmoji": "🪑",
+          "visualEmoji": "🖥️",
           "options": [
             {
               "label": "Desk",
-              "emoji": "🪑"
+              "emoji": "🖥️"
             },
             {
               "label": "Teacher",
@@ -993,7 +993,7 @@
           "id": "l12-6-v2",
           "word": "Jump",
           "ipa": "/dʒʌmp/",
-          "emoji": "🤸",
+          "emoji": "🦘",
           "meaningVi": "Nhảy",
           "exampleEn": "Can you jump high like a rabbit?",
           "exampleVi": "Bạn có thể nhảy cao như chú thỏ không?",
@@ -1023,7 +1023,7 @@
           "id": "l12-6-v5",
           "word": "Draw",
           "ipa": "/drɔː/",
-          "emoji": "🎨",
+          "emoji": "🖍️",
           "meaningVi": "Vẽ tranh",
           "exampleEn": "I love to draw colorful rainbows.",
           "exampleVi": "Em rất thích vẽ những chiếc cầu vồng rực rỡ.",
@@ -1062,7 +1062,7 @@
           "options": [
             {
               "label": "Jump",
-              "emoji": "🤸"
+              "emoji": "🦘"
             },
             {
               "label": "Sing",
@@ -1084,7 +1084,7 @@
           "id": "l12-6-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh nhảy trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "🤸",
+          "visualEmoji": "🦘",
           "options": [
             {
               "label": "Sing",
@@ -1096,7 +1096,7 @@
             },
             {
               "label": "Jump",
-              "emoji": "🤸"
+              "emoji": "🦘"
             },
             {
               "label": "Run",
@@ -1126,7 +1126,7 @@
             },
             {
               "label": "Jump",
-              "emoji": "🤸"
+              "emoji": "🦘"
             }
           ],
           "correctLabel": "Sing",
@@ -1148,7 +1148,7 @@
             },
             {
               "label": "Jump",
-              "emoji": "🤸"
+              "emoji": "🦘"
             },
             {
               "label": "Sing",
@@ -1569,7 +1569,7 @@
           "id": "l12-9-v2",
           "word": "Tuesday",
           "ipa": "/ˈtuːz.deɪ/",
-          "emoji": "📖",
+          "emoji": "🗓️",
           "meaningVi": "Thứ Ba",
           "exampleEn": "We have music class on Tuesday.",
           "exampleVi": "Chúng em có tiết âm nhạc vào Thứ Ba.",
@@ -1579,7 +1579,7 @@
           "id": "l12-9-v3",
           "word": "Wednesday",
           "ipa": "/ˈwenz.deɪ/",
-          "emoji": "🎨",
+          "emoji": "📆",
           "meaningVi": "Thứ Tư",
           "exampleEn": "I paint pictures on Wednesday afternoon.",
           "exampleVi": "Em vẽ tranh vào chiều Thứ Tư.",
@@ -1589,7 +1589,7 @@
           "id": "l12-9-v4",
           "word": "Friday",
           "ipa": "/ˈfraɪ.deɪ/",
-          "emoji": "⭐",
+          "emoji": "🗒️",
           "meaningVi": "Thứ Sáu",
           "exampleEn": "Friday is a fun day with friends.",
           "exampleVi": "Thứ Sáu là ngày thật vui bên bạn bè.",
@@ -1599,7 +1599,7 @@
           "id": "l12-9-v5",
           "word": "Sunday",
           "ipa": "/ˈsʌn.deɪ/",
-          "emoji": "☀️",
+          "emoji": "🌅",
           "meaningVi": "Chủ Nhật",
           "exampleEn": "My family visits the park on Sunday.",
           "exampleVi": "Cả nhà em đi chơi công viên vào Chủ Nhật.",
@@ -1638,15 +1638,15 @@
           "options": [
             {
               "label": "Tuesday",
-              "emoji": "📖"
+              "emoji": "🗓️"
             },
             {
               "label": "Wednesday",
-              "emoji": "🎨"
+              "emoji": "📆"
             },
             {
               "label": "Friday",
-              "emoji": "⭐"
+              "emoji": "🗒️"
             },
             {
               "label": "Monday",
@@ -1660,19 +1660,19 @@
           "id": "l12-9-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh thứ ba trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "📖",
+          "visualEmoji": "🗓️",
           "options": [
             {
               "label": "Wednesday",
-              "emoji": "🎨"
+              "emoji": "📆"
             },
             {
               "label": "Friday",
-              "emoji": "⭐"
+              "emoji": "🗒️"
             },
             {
               "label": "Tuesday",
-              "emoji": "📖"
+              "emoji": "🗓️"
             },
             {
               "label": "Monday",
@@ -1690,11 +1690,11 @@
           "options": [
             {
               "label": "Friday",
-              "emoji": "⭐"
+              "emoji": "🗒️"
             },
             {
               "label": "Wednesday",
-              "emoji": "🎨"
+              "emoji": "📆"
             },
             {
               "label": "Monday",
@@ -1702,7 +1702,7 @@
             },
             {
               "label": "Tuesday",
-              "emoji": "📖"
+              "emoji": "🗓️"
             }
           ],
           "correctLabel": "Wednesday",
@@ -1712,11 +1712,11 @@
           "id": "l12-9-q4",
           "mode": "picture_word",
           "promptVi": "Từ tiếng Anh nào có nghĩa là thứ sáu?",
-          "visualEmoji": "⭐",
+          "visualEmoji": "🗒️",
           "options": [
             {
               "label": "Friday",
-              "emoji": "⭐"
+              "emoji": "🗒️"
             },
             {
               "label": "Monday",
@@ -1724,11 +1724,11 @@
             },
             {
               "label": "Tuesday",
-              "emoji": "📖"
+              "emoji": "🗓️"
             },
             {
               "label": "Wednesday",
-              "emoji": "🎨"
+              "emoji": "📆"
             }
           ],
           "correctLabel": "Friday",
@@ -2135,7 +2135,7 @@
           "id": "l12-12-v1",
           "word": "Sunny",
           "ipa": "/ˈsʌn.i/",
-          "emoji": "☀️",
+          "emoji": "🌤️",
           "meaningVi": "Trời nắng",
           "exampleEn": "Today is sunny, let us play outside.",
           "exampleVi": "Hôm nay trời nắng đẹp, chúng mình ra sân chơi nhé.",
@@ -2165,7 +2165,7 @@
           "id": "l12-12-v4",
           "word": "Cloudy",
           "ipa": "/ˈklaʊ.di/",
-          "emoji": "☁️",
+          "emoji": "🌥️",
           "meaningVi": "Trời nhiều mây",
           "exampleEn": "The sky is cool and cloudy today.",
           "exampleVi": "Bầu trời hôm nay nhiều mây và thật mát mẻ.",
@@ -2175,7 +2175,7 @@
           "id": "l12-12-v5",
           "word": "Snowy",
           "ipa": "/ˈsnoʊ.i/",
-          "emoji": "❄️",
+          "emoji": "🌨️",
           "meaningVi": "Trời có tuyết",
           "exampleEn": "Kids build snowmen on a snowy day.",
           "exampleVi": "Các bạn nhỏ đắp người tuyết vào ngày có tuyết rơi.",
@@ -2222,11 +2222,11 @@
             },
             {
               "label": "Cloudy",
-              "emoji": "☁️"
+              "emoji": "🌥️"
             },
             {
               "label": "Sunny",
-              "emoji": "☀️"
+              "emoji": "🌤️"
             }
           ],
           "correctLabel": "Sunny",
@@ -2244,7 +2244,7 @@
             },
             {
               "label": "Cloudy",
-              "emoji": "☁️"
+              "emoji": "🌥️"
             },
             {
               "label": "Rainy",
@@ -2252,7 +2252,7 @@
             },
             {
               "label": "Sunny",
-              "emoji": "☀️"
+              "emoji": "🌤️"
             }
           ],
           "correctLabel": "Rainy",
@@ -2266,7 +2266,7 @@
           "options": [
             {
               "label": "Cloudy",
-              "emoji": "☁️"
+              "emoji": "🌥️"
             },
             {
               "label": "Windy",
@@ -2274,7 +2274,7 @@
             },
             {
               "label": "Sunny",
-              "emoji": "☀️"
+              "emoji": "🌤️"
             },
             {
               "label": "Rainy",
@@ -2288,15 +2288,15 @@
           "id": "l12-12-q4",
           "mode": "picture_word",
           "promptVi": "Từ tiếng Anh nào có nghĩa là trời nhiều mây?",
-          "visualEmoji": "☁️",
+          "visualEmoji": "🌥️",
           "options": [
             {
               "label": "Cloudy",
-              "emoji": "☁️"
+              "emoji": "🌥️"
             },
             {
               "label": "Sunny",
-              "emoji": "☀️"
+              "emoji": "🌤️"
             },
             {
               "label": "Rainy",
@@ -2367,7 +2367,7 @@
           "id": "l12-13-v5",
           "word": "Starfish",
           "ipa": "/ˈstɑːr.fɪʃ/",
-          "emoji": "⭐",
+          "emoji": "🪸",
           "meaningVi": "Sao biển",
           "exampleEn": "The orange starfish looks like a star.",
           "exampleVi": "Bạn sao biển màu cam trông giống ngôi sao.",

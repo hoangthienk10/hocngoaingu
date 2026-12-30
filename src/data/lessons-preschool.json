@@ -23,7 +23,7 @@
           "id": "mn-1-v1",
           "word": "Red",
           "ipa": "/red/",
-          "emoji": "🍎",
+          "emoji": "🟥",
           "meaningVi": "Màu đỏ",
           "exampleEn": "Look! The apple is red.",
           "exampleVi": "Nhìn kìa! Quả táo có màu đỏ.",
@@ -33,7 +33,7 @@
           "id": "mn-1-v2",
           "word": "Blue",
           "ipa": "/bluː/",
-          "emoji": "🐳",
+          "emoji": "🟦",
           "meaningVi": "Màu xanh dương",
           "exampleEn": "The whale is blue.",
           "exampleVi": "Chú cá voi có màu xanh dương.",
@@ -43,7 +43,7 @@
           "id": "mn-1-v3",
           "word": "Yellow",
           "ipa": "/ˈjel.oʊ/",
-          "emoji": "🌻",
+          "emoji": "🟨",
           "meaningVi": "Màu vàng",
           "exampleEn": "The sun is bright yellow.",
           "exampleVi": "Ông mặt trời có màu vàng rực rỡ.",
@@ -53,7 +53,7 @@
           "id": "mn-1-v4",
           "word": "Green",
           "ipa": "/ɡriːn/",
-          "emoji": "🐸",
+          "emoji": "🟩",
           "meaningVi": "Màu xanh lá",
           "exampleEn": "The little frog is green.",
           "exampleVi": "Chú ếch nhỏ có màu xanh lá.",
@@ -63,7 +63,7 @@
           "id": "mn-1-v5",
           "word": "Pink",
           "ipa": "/pɪŋk/",
-          "emoji": "🌸",
+          "emoji": "🩷",
           "meaningVi": "Màu hồng",
           "exampleEn": "This flower is soft pink.",
           "exampleVi": "Bông hoa này có màu hồng thật xinh.",
@@ -102,15 +102,15 @@
           "options": [
             {
               "label": "Blue",
-              "emoji": "🐳"
+              "emoji": "🟦"
             },
             {
               "label": "Yellow",
-              "emoji": "🌻"
+              "emoji": "🟨"
             },
             {
               "label": "Red",
-              "emoji": "🍎"
+              "emoji": "🟥"
             }
           ],
           "correctLabel": "Red",
@@ -120,19 +120,19 @@
           "id": "mn-1-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh màu xanh dương trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "🐳",
+          "visualEmoji": "🟦",
           "options": [
             {
               "label": "Yellow",
-              "emoji": "🌻"
+              "emoji": "🟨"
             },
             {
               "label": "Blue",
-              "emoji": "🐳"
+              "emoji": "🟦"
             },
             {
               "label": "Red",
-              "emoji": "🍎"
+              "emoji": "🟥"
             }
           ],
           "correctLabel": "Blue",
@@ -146,15 +146,15 @@
           "options": [
             {
               "label": "Yellow",
-              "emoji": "🌻"
+              "emoji": "🟨"
             },
             {
               "label": "Red",
-              "emoji": "🍎"
+              "emoji": "🟥"
             },
             {
               "label": "Blue",
-              "emoji": "🐳"
+              "emoji": "🟦"
             }
           ],
           "correctLabel": "Yellow",
@@ -177,7 +177,7 @@
           "id": "mn-2-v1",
           "word": "Circle",
           "ipa": "/ˈsɜːr.kəl/",
-          "emoji": "⚪",
+          "emoji": "🔵",
           "meaningVi": "Hình tròn",
           "exampleEn": "The ball is a circle.",
           "exampleVi": "Quả bóng có dạng hình tròn.",
@@ -187,7 +187,7 @@
           "id": "mn-2-v2",
           "word": "Square",
           "ipa": "/skwer/",
-          "emoji": "🟦",
+          "emoji": "🟪",
           "meaningVi": "Hình vuông",
           "exampleEn": "This box is a square.",
           "exampleVi": "Chiếc hộp này có dạng hình vuông.",
@@ -256,7 +256,7 @@
           "options": [
             {
               "label": "Square",
-              "emoji": "🟦"
+              "emoji": "🟪"
             },
             {
               "label": "Triangle",
@@ -264,7 +264,7 @@
             },
             {
               "label": "Circle",
-              "emoji": "⚪"
+              "emoji": "🔵"
             }
           ],
           "correctLabel": "Circle",
@@ -274,7 +274,7 @@
           "id": "mn-2-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh hình vuông trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "🟦",
+          "visualEmoji": "🟪",
           "options": [
             {
               "label": "Triangle",
@@ -282,11 +282,11 @@
             },
             {
               "label": "Square",
-              "emoji": "🟦"
+              "emoji": "🟪"
             },
             {
               "label": "Circle",
-              "emoji": "⚪"
+              "emoji": "🔵"
             }
           ],
           "correctLabel": "Square",
@@ -304,11 +304,11 @@
             },
             {
               "label": "Circle",
-              "emoji": "⚪"
+              "emoji": "🔵"
             },
             {
               "label": "Square",
-              "emoji": "🟦"
+              "emoji": "🟪"
             }
           ],
           "correctLabel": "Triangle",
@@ -1295,7 +1295,7 @@
           "id": "mn-9-v5",
           "word": "Water",
           "ipa": "/ˈwɔː.tər/",
-          "emoji": "💧",
+          "emoji": "🥤",
           "meaningVi": "Nước lọc",
           "exampleEn": "Remember to drink clean water.",
           "exampleVi": "Bé nhớ uống nước lọc mỗi ngày nhé.",
@@ -1563,7 +1563,7 @@
           "id": "mn-11-v1",
           "word": "Mom",
           "ipa": "/mɑːm/",
-          "emoji": "👩",
+          "emoji": "👩‍🦱",
           "meaningVi": "Mẹ yêu",
           "exampleEn": "I love my sweet mom so much.",
           "exampleVi": "Bé yêu mẹ hiền của bé thật nhiều.",
@@ -1573,7 +1573,7 @@
           "id": "mn-11-v2",
           "word": "Dad",
           "ipa": "/dæd/",
-          "emoji": "👨",
+          "emoji": "👨‍🦱",
           "meaningVi": "Bố yêu",
           "exampleEn": "My dad plays ball with me.",
           "exampleVi": "Bố thường chơi đá bóng cùng với bé.",
@@ -1642,7 +1642,7 @@
           "options": [
             {
               "label": "Dad",
-              "emoji": "👨"
+              "emoji": "👨‍🦱"
             },
             {
               "label": "Baby",
@@ -1650,7 +1650,7 @@
             },
             {
               "label": "Mom",
-              "emoji": "👩"
+              "emoji": "👩‍🦱"
             }
           ],
           "correctLabel": "Mom",
@@ -1660,7 +1660,7 @@
           "id": "mn-11-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh bố yêu trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "👨",
+          "visualEmoji": "👨‍🦱",
           "options": [
             {
               "label": "Baby",
@@ -1668,11 +1668,11 @@
             },
             {
               "label": "Dad",
-              "emoji": "👨"
+              "emoji": "👨‍🦱"
             },
             {
               "label": "Mom",
-              "emoji": "👩"
+              "emoji": "👩‍🦱"
             }
           ],
           "correctLabel": "Dad",
@@ -1690,11 +1690,11 @@
             },
             {
               "label": "Mom",
-              "emoji": "👩"
+              "emoji": "👩‍🦱"
             },
             {
               "label": "Dad",
-              "emoji": "👨"
+              "emoji": "👨‍🦱"
             }
           ],
           "correctLabel": "Baby",
@@ -1747,7 +1747,7 @@
           "id": "mn-12-v4",
           "word": "Thank you",
           "ipa": "/ˈθæŋk juː/",
-          "emoji": "💖",
+          "emoji": "🎁",
           "meaningVi": "Cảm ơn",
           "exampleEn": "Thank you for this lovely gift.",
           "exampleVi": "Cảm ơn bạn vì món quà thật đáng yêu.",
@@ -1871,7 +1871,7 @@
           "id": "mn-13-v1",
           "word": "Ball",
           "ipa": "/bɔːl/",
-          "emoji": "⚽",
+          "emoji": "🏐",
           "meaningVi": "Quả bóng",
           "exampleEn": "Let us roll the big ball.",
           "exampleVi": "Chúng mình cùng lăn quả bóng to nhé.",
@@ -1958,7 +1958,7 @@
             },
             {
               "label": "Ball",
-              "emoji": "⚽"
+              "emoji": "🏐"
             }
           ],
           "correctLabel": "Ball",
@@ -1980,7 +1980,7 @@
             },
             {
               "label": "Ball",
-              "emoji": "⚽"
+              "emoji": "🏐"
             }
           ],
           "correctLabel": "Doll",
@@ -1998,7 +1998,7 @@
             },
             {
               "label": "Ball",
-              "emoji": "⚽"
+              "emoji": "🏐"
             },
             {
               "label": "Doll",
@@ -2035,7 +2035,7 @@
           "id": "mn-14-v2",
           "word": "Bus",
           "ipa": "/bʌs/",
-          "emoji": "🚌",
+          "emoji": "🚎",
           "meaningVi": "Xe buýt",
           "exampleEn": "The big yellow bus takes kids to school.",
           "exampleVi": "Chiếc xe buýt vàng đưa các bạn tới trường.",
@@ -2045,7 +2045,7 @@
           "id": "mn-14-v3",
           "word": "Bike",
           "ipa": "/baɪk/",
-          "emoji": "🚲",
+          "emoji": "🛴",
           "meaningVi": "Xe đạp",
           "exampleEn": "I ride my little bike in the park.",
           "exampleVi": "Bé đạp chiếc xe đạp nhỏ trong công viên.",
@@ -2104,11 +2104,11 @@
           "options": [
             {
               "label": "Bus",
-              "emoji": "🚌"
+              "emoji": "🚎"
             },
             {
               "label": "Bike",
-              "emoji": "🚲"
+              "emoji": "🛴"
             },
             {
               "label": "Car",
@@ -2122,15 +2122,15 @@
           "id": "mn-14-q2",
           "mode": "picture_word",
           "promptVi": "Hình ảnh xe buýt trong tiếng Anh là từ nào nhỉ?",
-          "visualEmoji": "🚌",
+          "visualEmoji": "🚎",
           "options": [
             {
               "label": "Bike",
-              "emoji": "🚲"
+              "emoji": "🛴"
             },
             {
               "label": "Bus",
-              "emoji": "🚌"
+              "emoji": "🚎"
             },
             {
               "label": "Car",
@@ -2148,7 +2148,7 @@
           "options": [
             {
               "label": "Bike",
-              "emoji": "🚲"
+              "emoji": "🛴"
             },
             {
               "label": "Car",
@@ -2156,7 +2156,7 @@
             },
             {
               "label": "Bus",
-              "emoji": "🚌"
+              "emoji": "🚎"
             }
           ],
           "correctLabel": "Bike",
@@ -2179,7 +2179,7 @@
           "id": "mn-15-v1",
           "word": "Sun",
           "ipa": "/sʌn/",
-          "emoji": "☀️",
+          "emoji": "🌞",
           "meaningVi": "Ông mặt trời",
           "exampleEn": "The warm sun shines every morning.",
           "exampleVi": "Ông mặt trời ấm áp chiếu sáng mỗi sáng.",
@@ -2209,7 +2209,7 @@
           "id": "mn-15-v4",
           "word": "Rain",
           "ipa": "/reɪn/",
-          "emoji": "🌧️",
+          "emoji": "☔",
           "meaningVi": "Cơn mưa",
           "exampleEn": "The gentle rain waters the trees.",
           "exampleVi": "Cơn mưa dịu mát tưới tắm cho cây cối.",
@@ -2219,7 +2219,7 @@
           "id": "mn-15-v5",
           "word": "Tree",
           "ipa": "/triː/",
-          "emoji": "🌳",
+          "emoji": "🌲",
           "meaningVi": "Cái cây xanh",
           "exampleEn": "This green tree gives cool shade.",
           "exampleVi": "Cái cây xanh này tỏa bóng mát rượi.",
@@ -2266,7 +2266,7 @@
             },
             {
               "label": "Sun",
-              "emoji": "☀️"
+              "emoji": "🌞"
             }
           ],
           "correctLabel": "Sun",
@@ -2288,7 +2288,7 @@
             },
             {
               "label": "Sun",
-              "emoji": "☀️"
+              "emoji": "🌞"
             }
           ],
           "correctLabel": "Moon",
@@ -2306,7 +2306,7 @@
             },
             {
               "label": "Sun",
-              "emoji": "☀️"
+              "emoji": "🌞"
             },
             {
               "label": "Moon",
