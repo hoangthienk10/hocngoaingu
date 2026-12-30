@@ -1,5 +1,40 @@
 export type KidStage = "preschool" | "primary_1_2" | "primary_3_5";
 
+export type KidDifficulty = "easy" | "medium" | "hard";
+
+export const KID_DIFFICULTY_META: Record<
+  KidDifficulty,
+  {
+    label: string;
+    shortLabel: string;
+    emoji: string;
+    badgeClass: string;
+    maxXp: number;
+  }
+> = {
+  easy: {
+    label: "Cấp 1 • Cơ bản (Dễ)",
+    shortLabel: "Dễ",
+    emoji: "🌱",
+    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-300",
+    maxXp: 50,
+  },
+  medium: {
+    label: "Cấp 2 • Trung bình",
+    shortLabel: "Trung bình",
+    emoji: "🌿",
+    badgeClass: "bg-sky-100 text-sky-800 border-sky-300",
+    maxXp: 80,
+  },
+  hard: {
+    label: "Cấp 3 • Nâng cao (Khó)",
+    shortLabel: "Nâng cao",
+    emoji: "🌟",
+    badgeClass: "bg-violet-100 text-violet-800 border-violet-300",
+    maxXp: 120,
+  },
+};
+
 export type MascotId = "bear" | "bunny" | "cat" | "fox" | "dino" | "panda";
 
 export type ContactType = "email" | "phone";
@@ -32,6 +67,8 @@ export interface KidVocabCard {
   word: string;
   ipa: string;
   emoji: string;
+  /** Globally unique seed ensuring every single card renders a distinct illustration */
+  visualSeed?: string;
   meaningVi: string;
   exampleEn: string;
   exampleVi: string;
@@ -49,6 +86,7 @@ export interface KidStoryLine {
 export interface KidQuizOption {
   label: string;
   emoji?: string;
+  visualSeed?: string;
 }
 
 export interface KidQuizItem {
@@ -57,6 +95,7 @@ export interface KidQuizItem {
   promptVi: string;
   audioText?: string;
   visualEmoji?: string;
+  visualSeed?: string;
   options: KidQuizOption[];
   correctLabel: string;
   praiseVi: string;
@@ -64,11 +103,15 @@ export interface KidQuizItem {
 
 export interface KidLesson {
   slug: string;
+  lessonNumber?: number;
   title: string;
   englishTitle: string;
   stage: KidStage;
+  difficulty?: KidDifficulty;
+  xpReward?: number;
   topic: string;
   iconEmoji: string;
+  visualSeed?: string;
   themeColor: "sky" | "amber" | "emerald" | "rose" | "violet" | "orange";
   durationMinutes: number;
   aiGenerated?: boolean;
@@ -82,11 +125,15 @@ export interface KidLesson {
 
 export interface KidLessonSummary {
   slug: string;
+  lessonNumber: number;
   title: string;
   englishTitle: string;
   stage: KidStage;
+  difficulty: KidDifficulty;
+  xpReward: number;
   topic: string;
   iconEmoji: string;
+  visualSeed: string;
   themeColor: KidLesson["themeColor"];
   durationMinutes: number;
   vocabCount: number;
@@ -95,14 +142,42 @@ export interface KidLessonSummary {
   aiSource?: "gemini" | "local-ai";
 }
 
-export function toKidLessonSummary(lesson: KidLesson): KidLessonSummary {
+export interface TopicDifficultyStat {
+  topic: string;
+  total: number;
+  easy: number;
+  medium: number;
+  hard: number;
+}
+
+export interface StageCurriculumStats {
+  stage: KidStage;
+  total: number;
+  easy: number;
+  medium: number;
+  hard: number;
+  topicCount: number;
+  topics: TopicDifficultyStat[];
+}
+
+export function toKidLessonSummary(
+  lesson: KidLesson,
+  fallbackNumber = 1
+): KidLessonSummary {
+  const difficulty: KidDifficulty = lesson.difficulty ?? "easy";
   return {
     slug: lesson.slug,
+    lessonNumber: lesson.lessonNumber ?? fallbackNumber,
     title: lesson.title,
     englishTitle: lesson.englishTitle,
     stage: lesson.stage,
+    difficulty,
+    xpReward:
+      lesson.xpReward ??
+      (difficulty === "hard" ? 120 : difficulty === "medium" ? 80 : 50),
     topic: lesson.topic,
     iconEmoji: lesson.iconEmoji,
+    visualSeed: lesson.visualSeed ?? lesson.slug,
     themeColor: lesson.themeColor,
     durationMinutes: lesson.durationMinutes,
     vocabCount: lesson.vocabCards?.length ?? 5,
@@ -117,6 +192,7 @@ export interface KidProgressState {
   starsByLesson: Record<string, number>;
   completedSlugs: string[];
   totalStars: number;
+  xp: number;
   streakDays: number;
   lastStudiedDate: string | null;
   reviewSessionsCount: number;

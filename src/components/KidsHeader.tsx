@@ -18,8 +18,10 @@ import {
   Sparkles,
   Star,
   Sun,
+  Trophy,
   UserPlus,
   X,
+  Zap,
 } from "lucide-react";
 import {
   FACEBOOK_COMMUNITY_URL,
@@ -63,8 +65,14 @@ export function KidsHeader() {
     ? [
         { href: "/", label: "Bài học của bé", icon: BookOpen, locked: false },
         {
+          href: "/bang-xep-hang",
+          label: "Bảng xếp hạng",
+          icon: Trophy,
+          locked: false,
+        },
+        {
           href: "/ai-studio",
-          label: "Tạo bài bằng AI",
+          label: "Tạo bài AI",
           icon: Sparkles,
           locked: false,
         },
@@ -73,8 +81,14 @@ export function KidsHeader() {
         { href: "/", label: "Giới thiệu", icon: BookOpen, locked: false },
         {
           href: "/#hoc-thu",
-          label: "Học thử miễn phí",
+          label: "Học thử",
           icon: Gift,
+          locked: false,
+        },
+        {
+          href: "/bang-xep-hang",
+          label: "Xếp hạng",
+          icon: Trophy,
           locked: false,
         },
         { href: "/ai-studio", label: "Tạo bài AI", icon: Sparkles, locked: true },
@@ -174,10 +188,18 @@ export function KidsHeader() {
             )}
           </button>
 
-          {/* Stars & Streak Counter: ONLY for learners & guests (NEVER for Admin!) */}
+          {/* Stars, XP & Streak Counter: ONLY for learners & guests (NEVER for Admin!) */}
           {!isAdmin && (
-            <div className="flex items-center gap-1.5 sm:gap-2 rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-amber-50 dark:bg-slate-900 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-black text-amber-700 dark:text-amber-300">
+            <Link
+              href="/bang-xep-hang"
+              title="Xem bảng xếp hạng điểm kinh nghiệm (XP)"
+              className="flex items-center gap-1.5 sm:gap-2 rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-amber-50 dark:bg-slate-900 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-black text-amber-700 dark:text-amber-300 hover:border-amber-400 transition-colors"
+            >
               <span className="inline-flex items-center gap-1">
+                <Zap className="h-3.5 w-3.5 fill-amber-400 text-orange-500" />
+                {isReady ? progress.xp : 0}
+              </span>
+              <span className="inline-flex items-center gap-1 border-l border-amber-200 dark:border-slate-700 pl-1.5 sm:pl-2">
                 <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
                 {isReady ? progress.totalStars : 0}
               </span>
@@ -187,7 +209,7 @@ export function KidsHeader() {
                   {progress.streakDays}
                 </span>
               )}
-            </div>
+            </Link>
           )}
 
           {isAuthReady && account ? (

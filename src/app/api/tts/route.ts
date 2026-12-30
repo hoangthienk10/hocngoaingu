@@ -3,14 +3,13 @@ import { NextResponse } from "next/server";
 export const runtime = "nodejs";
 export const maxDuration = 15;
 
-// In-memory LRU cache + in-flight dedup + 429 circuit breaker
-const AUDIO_CACHE = new Map<string, { data: Buffer; mimeType: string }>();
-const INFLIGHT_SYNTH = new Map<
-  string,
-  Promise<{ data: Buffer; mimeType: string } | { rateLimited: true } | null>
->();
-const MAX_CACHE_ENTRIES = 180;
-let rateLimitedUntilMs = 0;
+// In-memory LRU cache + in-flight deduplication for blazing-fast repeated calls
+const AUDIO_CACHE = new Map<string, Buffer>();
+const INFLIGHT_SYNTH = new Map<string, Promise<Buffer | null>>();
+const MAX_CACHE_ENTRIES = 320;
+
+const IMMUTABLE_CACHE_HEADER =
+  "public, max-age=31536000, s-maxage=31536000, immutable";
 
 function sanitizeTtsText(raw: string, lang: "vi" | "en"): string {
   let cleaned = raw
@@ -24,25 +23,114 @@ function sanitizeTtsText(raw: string, lang: "vi" | "en"): string {
   return cleaned.replace(/\s*[—–]\s*/g, ", ").replace(/\s+/g, " ").trim();
 }
 
-function setCache(key: string, value: { data: Buffer; mimeType: string }) {
+/**
+ * Valid MPEG2 Layer III 24kHz 64kbps mono silent frame (192 bytes = 24ms each).
+ * Losslessly inserts natural breathing pauses between sentences without re-encoding.
+ */
+function makeSilenceMp3(durationMs: number): Buffer {
+  const frameSize = 192;
+  const frameCount = Math.max(1, Math.round(durationMs / 24));
+  const frame = Buffer.alloc(frameSize, 0);
+  frame[0] = 0xff;
+  frame[1] = 0xf3;
+  frame[2] = 0x84;
+  frame[3] = 0xc4;
+  return Buffer.concat(Array.from({ length: frameCount }, () => frame));
+}
+
+const SILENCE_420MS = makeSilenceMp3(420);
+
+function splitIntoChunks(text: string, maxLen = 175): string[] {
+  const sentences = text
+    .split(/(?<=[.!?…])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const chunks: string[] = [];
+  for (const s of sentences) {
+    if (s.length <= maxLen) {
+      chunks.push(s);
+    } else {
+      const subParts = s
+        .split(/(?<=[,;:])\s+/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+      let acc = "";
+      for (const p of subParts) {
+        if ((acc + " " + p).trim().length <= maxLen) {
+          acc = (acc + " " + p).trim();
+        } else {
+          if (acc) chunks.push(acc);
+          acc = p;
+        }
+      }
+      if (acc) chunks.push(acc);
+    }
+  }
+  return chunks.slice(0, 6);
+}
+
+async function fetchGoogleStudioChunk(
+  lang: "vi" | "en",
+  text: string
+): Promise<Buffer | null> {
+  const tl = lang === "vi" ? "vi" : "en-US";
+  const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${tl}&q=${encodeURIComponent(text)}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7_000);
+  try {
+    const resp = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      },
+    });
+    if (!resp.ok) return null;
+    const buf = Buffer.from(await resp.arrayBuffer());
+    return buf.length >= 200 ? buf : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function synthesizeStudioMp3(
+  lang: "vi" | "en",
+  text: string
+): Promise<Buffer | null> {
+  const chunks = splitIntoChunks(text);
+  if (chunks.length === 0) return null;
+  const buffers = await Promise.all(
+    chunks.map((chunk) => fetchGoogleStudioChunk(lang, chunk))
+  );
+  if (buffers.some((b) => !b)) return null;
+
+  const joined: Buffer[] = [];
+  for (let i = 0; i < buffers.length; i++) {
+    joined.push(buffers[i]!);
+    if (i + 1 < buffers.length) joined.push(SILENCE_420MS);
+  }
+  return Buffer.concat(joined);
+}
+
+function setCache(key: string, data: Buffer) {
   if (AUDIO_CACHE.size >= MAX_CACHE_ENTRIES) {
     const oldestKey = AUDIO_CACHE.keys().next().value;
     if (oldestKey) AUDIO_CACHE.delete(oldestKey);
   }
-  AUDIO_CACHE.set(key, value);
+  AUDIO_CACHE.set(key, data);
 }
-
-const IMMUTABLE_CACHE_HEADER =
-  "public, max-age=31536000, s-maxage=31536000, immutable";
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
-    const langParam = searchParams.get("lang") === "en" ? "en" : "vi";
-    const speedParam = searchParams.get("speed") === "normal" ? "normal" : "slow";
+    const langParam: "vi" | "en" =
+      searchParams.get("lang") === "en" ? "en" : "vi";
     const rawText = (searchParams.get("text") ?? "").trim();
 
-    const text = sanitizeTtsText(rawText, langParam).slice(0, 300);
+    const text = sanitizeTtsText(rawText, langParam).slice(0, 320);
     if (!text) {
       return NextResponse.json(
         { ok: false, error: "Missing text parameter." },
@@ -50,145 +138,34 @@ export async function GET(request: Request) {
       );
     }
 
-    const cacheKey = `${langParam}:${speedParam}:${text}`;
+    const cacheKey = `${langParam}:${text.toLowerCase()}`;
     const cached = AUDIO_CACHE.get(cacheKey);
     if (cached) {
-      return new NextResponse(new Uint8Array(cached.data), {
+      return new NextResponse(new Uint8Array(cached), {
         status: 200,
         headers: {
-          "Content-Type": cached.mimeType,
+          "Content-Type": "audio/mpeg",
           "Cache-Control": IMMUTABLE_CACHE_HEADER,
           "X-TTS-Cache": "HIT",
         },
       });
     }
 
-    // Circuit breaker: fail fast in 1ms instead of hanging when Gemini Free Tier quota is exhausted
-    if (Date.now() < rateLimitedUntilMs) {
-      return NextResponse.json(
-        { ok: false, code: "RATE_LIMITED", error: "Gemini TTS daily free quota reached." },
-        { status: 429 }
-      );
-    }
-
-    const apiKey = (
-      process.env.GEMINI_API_KEY ||
-      process.env.GOOGLE_API_KEY ||
-      ""
-    ).trim();
-
-    if (!apiKey) {
-      return NextResponse.json(
-        { ok: false, error: "TTS service not configured." },
-        { status: 503 }
-      );
-    }
-
     let pending = INFLIGHT_SYNTH.get(cacheKey);
     if (!pending) {
-      const style =
-        langParam === "vi"
-          ? "Sweet, clear young Vietnamese female teacher, cheerful and natural."
-          : speedParam === "slow"
-          ? "Clear young female English teacher, slow and distinct for kids."
-          : "Clear young female English teacher, cheerful and natural.";
-
-      // Direct REST call (ZERO hidden SDK retries -> never hangs 25s on 429!)
       pending = (async () => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 8_000);
         try {
-          const resp = await fetch(
-            "https://generativelanguage.googleapis.com/v1beta/interactions",
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": apiKey,
-              },
-              signal: controller.signal,
-              body: JSON.stringify({
-                model: "gemini-3.8-flash-lite-tts",
-                input: [
-                  {
-                    type: "user_input",
-                    content: [
-                      {
-                        type: "text",
-                        text,
-                        annotations: [
-                          {
-                            type: "speech_metadata",
-                            style,
-                          },
-                        ],
-                      },
-                    ],
-                  },
-                ],
-                store: false,
-                response_format: { type: "audio" },
-                generation_config: {
-                  speech_config: [{ voice: "Leda" }],
-                },
-              }),
-            }
-          );
-
-          if (resp.status === 429) {
-            rateLimitedUntilMs = Date.now() + 10 * 60_000;
-            return { rateLimited: true as const };
-          }
-          if (!resp.ok) return null;
-
-          const json = (await resp.json()) as {
-            steps?: Array<{
-              type?: string;
-              content?: Array<{
-                type?: string;
-                data?: string;
-                mime_type?: string;
-              }>;
-            }>;
-          };
-
-          let audioData: string | undefined;
-          let mimeType = "audio/wav";
-          for (const step of json.steps ?? []) {
-            if (step.type !== "model_output") continue;
-            for (const part of step.content ?? []) {
-              if (part.type === "audio" && part.data) {
-                audioData = part.data;
-                mimeType = part.mime_type || "audio/wav";
-              }
-            }
-          }
-
-          if (!audioData) return null;
-          const result = {
-            data: Buffer.from(audioData, "base64"),
-            mimeType,
-          };
-          setCache(cacheKey, result);
-          return result;
-        } catch {
-          return null;
+          const mp3 = await synthesizeStudioMp3(langParam, text);
+          if (mp3) setCache(cacheKey, mp3);
+          return mp3;
         } finally {
-          clearTimeout(timer);
           INFLIGHT_SYNTH.delete(cacheKey);
         }
       })();
-
       INFLIGHT_SYNTH.set(cacheKey, pending);
     }
 
     const result = await pending;
-    if (result && "rateLimited" in result) {
-      return NextResponse.json(
-        { ok: false, code: "RATE_LIMITED", error: "Gemini TTS daily free quota reached." },
-        { status: 429 }
-      );
-    }
     if (!result) {
       return NextResponse.json(
         { ok: false, error: "TTS synthesis unavailable." },
@@ -196,10 +173,10 @@ export async function GET(request: Request) {
       );
     }
 
-    return new NextResponse(new Uint8Array(result.data), {
+    return new NextResponse(new Uint8Array(result), {
       status: 200,
       headers: {
-        "Content-Type": result.mimeType,
+        "Content-Type": "audio/mpeg",
         "Cache-Control": IMMUTABLE_CACHE_HEADER,
         "X-TTS-Cache": "MISS",
       },

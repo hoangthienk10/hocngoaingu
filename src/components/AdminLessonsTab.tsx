@@ -582,7 +582,7 @@ export function AdminLessonsTab({ onFeedback }: AdminLessonsTabProps) {
             Bài học mở rộng đã tạo trong CMS ({lessons.length})
           </h2>
           <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-            + 45 bài học nền tảng chuẩn giọng đọc (15 bài / mỗi độ tuổi)
+            + 3.000 bài học nền tảng (1.000 bài / mỗi độ tuổi)
           </span>
         </div>
 

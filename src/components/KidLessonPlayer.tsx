@@ -15,10 +15,12 @@ import {
   RefreshCw,
   Sparkles,
   Star,
+  Trophy,
   UserPlus,
   Volume2,
   VolumeX,
   Wand2,
+  Zap,
 } from "lucide-react";
 import {
   LetterTileSpelling,
@@ -43,7 +45,12 @@ import {
   readGuestTrialState,
   type GuestTrialState,
 } from "@/lib/trial-access";
-import { KID_STAGE_META, type KidLesson, type KidStage } from "@/types/kids";
+import {
+  KID_DIFFICULTY_META,
+  KID_STAGE_META,
+  type KidLesson,
+  type KidStage,
+} from "@/types/kids";
 
 interface KidLessonPlayerProps {
   slug: string;
@@ -90,6 +97,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
   const [correctCount, setCorrectCount] = useState(0);
   const [gameFinished, setGameFinished] = useState(false);
   const [earnedStars, setEarnedStars] = useState(0);
+  const [earnedXp, setEarnedXp] = useState(0);
 
   useEffect(() => {
     setGuestTrial(readGuestTrialState());
@@ -648,10 +656,12 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
       const score = Math.round(ratio * 100);
       const alreadyCompleted = progress.completedSlugs.includes(lesson.slug);
       setEarnedStars(stars);
-      recordLessonStars(lesson.slug, stars, {
+      const gainedXp = recordLessonStars(lesson.slug, stars, {
         score,
         isReview: alreadyCompleted,
+        difficulty: lesson.difficulty ?? "easy",
       });
+      setEarnedXp(gainedXp);
 
       if (isGuestTrialMode) {
         const doneState = markGuestTrialCompleted(lesson.slug);
@@ -762,10 +772,26 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
           </div>
           <div className="space-y-1.5 flex-1">
             <div className="flex flex-wrap items-center gap-2">
+              {typeof lesson.lessonNumber === "number" && (
+                <span className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-black text-slate-700 dark:text-slate-200">
+                  Bài #{lesson.lessonNumber}
+                </span>
+              )}
               <span
                 className={`rounded-full border px-3 py-0.5 text-xs font-extrabold ${stageMeta.badgeClass}`}
               >
                 {stageMeta.emoji} {stageMeta.label}
+              </span>
+              {lesson.difficulty && (
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-xs font-black ${KID_DIFFICULTY_META[lesson.difficulty].badgeClass}`}
+                >
+                  {KID_DIFFICULTY_META[lesson.difficulty].emoji}{" "}
+                  {KID_DIFFICULTY_META[lesson.difficulty].shortLabel}
+                </span>
+              )}
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-950 px-2.5 py-0.5 text-xs font-black text-amber-800 dark:text-amber-300">
+                <Zap className="h-3 w-3" />+{lesson.xpReward ?? 50} XP
               </span>
               {isGuestTrialMode && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500 px-3 py-0.5 text-xs font-black text-white">
@@ -924,6 +950,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
               <KidVocabVisual
                 word={currentCard.word}
                 emoji={currentCard.emoji}
+                visualSeed={currentCard.visualSeed ?? currentCard.id}
                 label={currentCard.meaningVi}
                 size="lg"
               />
@@ -1209,6 +1236,12 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                   Bé trả lời đúng {correctCount}/{lesson.quiz.length} câu hỏi.
                   Thật là xuất sắc!
                 </p>
+                {earnedXp > 0 && (
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-1.5 text-sm font-black text-white shadow-xs">
+                    <Zap className="h-4 w-4 fill-white" />
+                    <span>+{earnedXp} điểm kinh nghiệm (XP)!</span>
+                  </div>
+                )}
               </div>
 
               {isGuestTrialMode ? (
@@ -1263,6 +1296,13 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                     Tạo bài học AI ✨
                   </Link>
                   <Link
+                    href="/bang-xep-hang"
+                    className="inline-flex items-center gap-2 rounded-2xl bg-amber-500 border-b-4 border-amber-700 px-5 py-3 text-sm font-black text-white hover:bg-amber-600"
+                  >
+                    <Trophy className="h-4 w-4" />
+                    Xem Bảng xếp hạng
+                  </Link>
+                  <Link
                     href="/"
                     className="inline-flex items-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-5 py-3 text-sm font-black text-white hover:bg-sky-600"
                   >
@@ -1292,6 +1332,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                     <KidVocabVisual
                       word={currentQuiz.correctLabel}
                       emoji={currentQuiz.visualEmoji}
+                      visualSeed={currentQuiz.visualSeed ?? currentQuiz.id}
                       label={currentQuiz.correctLabel}
                       size="md"
                     />
@@ -1369,6 +1410,7 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
                         <KidVocabVisual
                           word={opt.label}
                           emoji={opt.emoji}
+                          visualSeed={opt.visualSeed}
                           label={opt.label}
                           size="sm"
                         />

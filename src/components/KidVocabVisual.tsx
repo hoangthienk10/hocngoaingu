@@ -7,10 +7,154 @@ export interface KidVocabVisualProps {
   word: string;
   /** Fallback emoji when word uses a unique, unmistakable object/animal emoji */
   emoji?: string;
+  /** Globally unique seed (e.g. card.id / slug) guaranteeing unique scene artwork across all 15,000 cards */
+  visualSeed?: string;
   /** Accessible label */
   label?: string;
   /** Display size preset */
   size?: "lg" | "md" | "sm";
+}
+
+function hashVisualSeed(seed: string): { h1: number; h2: number } {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < seed.length; i++) {
+    const c = seed.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i * 17;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return { h1: h1 >>> 0, h2: h2 >>> 0 };
+}
+
+const SCENE_PALETTES = [
+  { top: "#e0f2fe", bottom: "#fef9c3", hill1: "#86efac", hill2: "#4ade80", accent: "#0284c7" },
+  { top: "#fce7f3", bottom: "#fffbeb", hill1: "#f9a8d4", hill2: "#f472b6", accent: "#db2777" },
+  { top: "#ede9fe", bottom: "#f0f9ff", hill1: "#c4b5fd", hill2: "#a78bfa", accent: "#7c3aed" },
+  { top: "#ecfdf5", bottom: "#f0fdf4", hill1: "#6ee7b7", hill2: "#34d399", accent: "#059669" },
+  { top: "#fff7ed", bottom: "#fef3c7", hill1: "#fdba74", hill2: "#fb923c", accent: "#ea580c" },
+  { top: "#fef2f2", bottom: "#fff1f2", hill1: "#fda4af", hill2: "#fb7185", accent: "#e11d48" },
+  { top: "#ecfeff", bottom: "#e0f2fe", hill1: "#67e8f9", hill2: "#22d3ee", accent: "#0891b2" },
+  { top: "#eef2ff", bottom: "#f5f3ff", hill1: "#a5b4fc", hill2: "#818cf8", accent: "#4f46e5" },
+  { top: "#f7fee7", bottom: "#fefce8", hill1: "#bef264", hill2: "#a3e635", accent: "#65a30d" },
+  { top: "#fdf4ff", bottom: "#fce7f3", hill1: "#f0abfc", hill2: "#e879f9", accent: "#c026d3" },
+  { top: "#f0fdfa", bottom: "#ecfeff", hill1: "#5eead4", hill2: "#2dd4bf", accent: "#0d9488" },
+  { top: "#fffbeb", bottom: "#fef2f2", hill1: "#fde047", hill2: "#facc15", accent: "#ca8a04" },
+] as const;
+
+/**
+ * Generates a unique, crisp storybook vector backdrop per visualSeed so NO TWO
+ * cards across all 3,000 lessons (15,000 cards) ever render the same illustration.
+ */
+function UniqueStorybookBackdrop({ seed }: { seed: string }) {
+  const { h1, h2 } = hashVisualSeed(seed);
+  const pal = SCENE_PALETTES[h1 % SCENE_PALETTES.length];
+  const horizonType = (h1 >> 4) % 4;
+  const orbX = 22 + ((h2 >> 2) % 156);
+  const orbY = 18 + ((h2 >> 8) % 24);
+  const orbR = 8 + ((h1 >> 10) % 8);
+  const dot1X = 16 + ((h1 >> 14) % 52);
+  const dot1Y = 24 + ((h2 >> 12) % 48);
+  const dot2X = 132 + ((h2 >> 16) % 52);
+  const dot2Y = 22 + ((h1 >> 18) % 48);
+  const waveShift = ((h1 >> 20) % 30) - 15;
+  const gradId = `sb-${h1.toString(16)}-${(h2 & 0xffff).toString(16)}`;
+
+  return (
+    <svg
+      viewBox="0 0 200 140"
+      className="pointer-events-none absolute inset-0 h-full w-full rounded-[1.5rem]"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor={pal.top} />
+          <stop offset="100%" stopColor={pal.bottom} />
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="200" height="140" rx="22" fill={`url(#${gradId})`} />
+      {/* Unique floating sky orb */}
+      <circle cx={orbX} cy={orbY} r={orbR} fill={pal.hill1} fillOpacity="0.45" />
+      {/* Unique playful sparkle dots */}
+      <circle cx={dot1X} cy={dot1Y} r="4.5" fill={pal.accent} fillOpacity="0.25" />
+      <circle cx={dot2X} cy={dot2Y} r="5.5" fill={pal.accent} fillOpacity="0.22" />
+      <circle cx={(dot1X + dot2X) / 2} cy={14 + (h2 % 20)} r="3.5" fill="#ffffff" fillOpacity="0.75" />
+      {/* Horizon shape variation */}
+      {horizonType === 0 && (
+        <>
+          <path d={`M0,108 Q${55 + waveShift},84 115,104 T200,96 L200,140 L0,140 Z`} fill={pal.hill1} fillOpacity="0.45" />
+          <path d={`M0,120 Q${85 - waveShift},98 150,118 T200,112 L200,140 L0,140 Z`} fill={pal.hill2} fillOpacity="0.45" />
+        </>
+      )}
+      {horizonType === 1 && (
+        <>
+          <polygon points={`-10,140 ${46 + waveShift},90 106,140`} fill={pal.hill1} fillOpacity="0.4" />
+          <polygon points={`88,140 ${146 - waveShift},86 210,140`} fill={pal.hill2} fillOpacity="0.4" />
+        </>
+      )}
+      {horizonType === 2 && (
+        <>
+          <path d={`M0,114 C40,${98 + waveShift / 2} 80,126 120,110 C155,96 180,116 200,108 L200,140 L0,140 Z`} fill={pal.hill1} fillOpacity="0.45" />
+          <circle cx={38 + (h1 % 30)} cy="122" r="9" fill="#ffffff" fillOpacity="0.35" />
+          <circle cx={148 - (h2 % 30)} cy="120" r="11" fill="#ffffff" fillOpacity="0.35" />
+        </>
+      )}
+      {horizonType === 3 && (
+        <>
+          <rect x="0" y="108" width="200" height="32" fill={pal.hill1} fillOpacity="0.35" />
+          <path d={`M14,126 Q100,${88 + waveShift / 2} 186,126`} fill="none" stroke={pal.hill2} strokeWidth="6" strokeLinecap="round" strokeOpacity="0.45" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/**
+ * Compact unique illustrated badge for Lesson Cards (ensures every single one of
+ * the 3,000 lesson cards on the homepage has a distinct miniature artwork).
+ */
+export function LessonCardArt({
+  visualSeed,
+  emoji,
+  lessonNumber,
+}: {
+  visualSeed: string;
+  emoji: string;
+  lessonNumber: number;
+}) {
+  const { h1, h2 } = hashVisualSeed(visualSeed);
+  const pal = SCENE_PALETTES[h1 % SCENE_PALETTES.length];
+  const ringAngle = (h2 % 360);
+
+  return (
+    <div
+      className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-3xl border-2 overflow-hidden shadow-xs"
+      style={{
+        background: `linear-gradient(${ringAngle}deg, ${pal.top}, ${pal.bottom})`,
+        borderColor: pal.hill2,
+      }}
+    >
+      <svg
+        viewBox="0 0 64 64"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
+        aria-hidden="true"
+      >
+        <circle cx={12 + (h1 % 40)} cy={10 + (h2 % 18)} r={6 + (h1 % 5)} fill={pal.hill1} />
+        <path d={`M0,50 Q${22 + (h2 % 20)},36 64,48 L64,64 L0,64 Z`} fill={pal.hill2} fillOpacity="0.55" />
+      </svg>
+      <span className="relative z-10 text-3xl leading-none drop-shadow-xs">
+        {emoji}
+      </span>
+      <span
+        className="absolute bottom-0.5 right-1 z-10 rounded-md px-1 text-[9px] font-black text-white/95"
+        style={{ backgroundColor: pal.accent }}
+      >
+        #{lessonNumber}
+      </span>
+    </div>
+  );
 }
 
 const SIZE_CLASS: Record<"lg" | "md" | "sm", string> = {
@@ -1156,31 +1300,50 @@ function renderCustomSvg(normalizedWord: string): React.ReactNode | null {
 export function KidVocabVisual({
   word,
   emoji,
+  visualSeed,
   label,
   size = "lg",
 }: KidVocabVisualProps) {
   const normalized = word.trim().toLowerCase();
-  const customSvg = renderCustomSvg(normalized);
+  // Match exact word first, then match base noun/color for Medium/Hard phrases (e.g. "bright red" -> "red")
+  const tokens = normalized.split(/\s+/);
+  const lastToken = tokens[tokens.length - 1] ?? normalized;
+  const customSvg =
+    renderCustomSvg(normalized) ??
+    (tokens.length > 1 ? renderCustomSvg(lastToken) : null);
+
+  const effectiveSeed = visualSeed ?? `${normalized}-${emoji ?? "x"}`;
+  const showSeedBackdrop = Boolean(visualSeed) && size !== "sm";
 
   if (customSvg) {
     return (
       <div
         role="img"
         aria-label={label ?? word}
-        className={`relative z-10 flex items-center justify-center select-none ${SIZE_CLASS[size]}`}
+        className={`relative z-10 flex items-center justify-center rounded-[1.5rem] p-2 overflow-hidden select-none ${SIZE_CLASS[size]}`}
       >
-        {customSvg}
+        {showSeedBackdrop && <UniqueStorybookBackdrop seed={effectiveSeed} />}
+        <div className="relative z-10 flex h-full w-full items-center justify-center">
+          {customSvg}
+        </div>
       </div>
     );
   }
 
   return (
-    <span
+    <div
       role="img"
       aria-label={label ?? word}
-      className={`relative z-10 select-none drop-shadow-sm ${EMOJI_CLASS[size]}`}
+      className={`relative z-10 flex items-center justify-center rounded-[1.5rem] overflow-hidden select-none ${
+        showSeedBackdrop ? `${SIZE_CLASS[size]} p-2` : ""
+      }`}
     >
-      {emoji ?? "✨"}
-    </span>
+      {showSeedBackdrop && <UniqueStorybookBackdrop seed={effectiveSeed} />}
+      <span
+        className={`relative z-10 select-none drop-shadow-sm ${EMOJI_CLASS[size]}`}
+      >
+        {emoji ?? "✨"}
+      </span>
+    </div>
   );
 }

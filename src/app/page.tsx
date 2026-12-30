@@ -1,25 +1,52 @@
 import { KidsHomeClient } from "@/components/KidsHomeClient";
-import { getBaseKidLessonSummaries } from "@/lib/kids-content";
+import {
+  getAllStageStats,
+  queryStageLessonSummaries,
+} from "@/lib/kids-content";
 import { listPublishedCustomLessonsRepo } from "@/lib/server/custom-lessons-store";
-import { toKidLessonSummary, type KidLessonSummary } from "@/types/kids";
+import {
+  toKidLessonSummary,
+  type KidLessonSummary,
+  type KidStage,
+} from "@/types/kids";
 
 export const revalidate = 30;
 
 export default async function HomePage() {
-  const [baseSummaries, cmsLessons] = await Promise.all([
-    Promise.resolve(getBaseKidLessonSummaries()),
-    listPublishedCustomLessonsRepo(),
-  ]);
+  const cmsLessons = await listPublishedCustomLessonsRepo();
+  const cmsSummaries: KidLessonSummary[] = cmsLessons.map((l, idx) =>
+    toKidLessonSummary(l, idx + 1)
+  );
 
-  const cmsSummaries: KidLessonSummary[] = cmsLessons.map(toKidLessonSummary);
+  const stageStats = getAllStageStats();
 
-  // Merge CMS-published lessons from Admin (newest first) with 300 lightweight core summaries
-  const seen = new Set<string>();
-  const merged = [...cmsSummaries, ...baseSummaries].filter((lesson) => {
-    if (seen.has(lesson.slug)) return false;
-    seen.add(lesson.slug);
-    return true;
-  });
+  // Send ONLY the first 12 lessons per stage in SSR HTML (~10 KB total!)
+  // Remaining pages (up to 1,000/stage) & filters load instantaneously via /api/lessons
+  const initialLessonsByStage: Record<KidStage, KidLessonSummary[]> = {
+    preschool: queryStageLessonSummaries({
+      stage: "preschool",
+      extraTopSummaries: cmsSummaries,
+      page: 1,
+      limit: 12,
+    }).items,
+    primary_1_2: queryStageLessonSummaries({
+      stage: "primary_1_2",
+      extraTopSummaries: cmsSummaries,
+      page: 1,
+      limit: 12,
+    }).items,
+    primary_3_5: queryStageLessonSummaries({
+      stage: "primary_3_5",
+      extraTopSummaries: cmsSummaries,
+      page: 1,
+      limit: 12,
+    }).items,
+  };
 
-  return <KidsHomeClient baseLessons={merged} />;
+  return (
+    <KidsHomeClient
+      stageStats={stageStats}
+      initialLessonsByStage={initialLessonsByStage}
+    />
+  );
 }

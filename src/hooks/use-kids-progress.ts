@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useKidsAuth } from "@/context/KidsAuthContext";
+import { calculateLessonXpReward } from "@/lib/xp-ranks";
 import type { EstimatedCefrLevel } from "@/types/admin";
-import type { KidLesson, KidProgressState } from "@/types/kids";
+import type { KidDifficulty, KidLesson, KidProgressState } from "@/types/kids";
 import type {
   LearningEventInput,
   LearningEventRecord,
@@ -19,6 +20,7 @@ const EMPTY_PROGRESS: KidProgressState = {
   starsByLesson: {},
   completedSlugs: [],
   totalStars: 0,
+  xp: 0,
   streakDays: 0,
   lastStudiedDate: null,
   reviewSessionsCount: 0,
@@ -66,13 +68,18 @@ function readProgress(scope: string): KidProgressState {
     if (!raw) return EMPTY_PROGRESS;
     const parsed = JSON.parse(raw) as Partial<KidProgressState>;
     if (parsed && parsed.version === 3) {
+      const totalStars = Number(parsed.totalStars ?? 0) || 0;
+      const completedSlugs = Array.isArray(parsed.completedSlugs)
+        ? parsed.completedSlugs
+        : [];
+      const derivedXp = totalStars * 20 + completedSlugs.length * 30;
       return {
         ...EMPTY_PROGRESS,
         ...parsed,
         starsByLesson: parsed.starsByLesson ?? {},
-        completedSlugs: Array.isArray(parsed.completedSlugs)
-          ? parsed.completedSlugs
-          : [],
+        completedSlugs,
+        totalStars,
+        xp: Math.max(Number(parsed.xp ?? 0) || 0, derivedXp),
         reviewSessionsCount: Number(parsed.reviewSessionsCount ?? 0) || 0,
         lastPlacementLevel: parsed.lastPlacementLevel ?? null,
         lastPlacementScore:
@@ -324,12 +331,14 @@ export function useKidsProgress() {
     (
       slug: string,
       earnedStars: number,
-      meta?: { score?: number; isReview?: boolean }
-    ) => {
+      meta?: { score?: number; isReview?: boolean; difficulty?: KidDifficulty }
+    ): number => {
       const clamped = Math.max(1, Math.min(3, earnedStars));
+      let awardedXp = 0;
 
       mutate((prev) => {
         const prevBest = prev.starsByLesson[slug] ?? 0;
+        const isFirstCompletion = !prev.completedSlugs.includes(slug);
         const nextStarsMap = {
           ...prev.starsByLesson,
           [slug]: Math.max(prevBest, clamped),
@@ -338,16 +347,27 @@ export function useKidsProgress() {
           (sum, v) => sum + v,
           0
         );
-        const completedSlugs = prev.completedSlugs.includes(slug)
-          ? prev.completedSlugs
-          : [...prev.completedSlugs, slug];
+        const completedSlugs = isFirstCompletion
+          ? [...prev.completedSlugs, slug]
+          : prev.completedSlugs;
         const { streakDays, lastStudiedDate } = computeNextStreak(prev);
+
+        awardedXp = calculateLessonXpReward({
+          difficulty: meta?.difficulty ?? "easy",
+          stars: clamped,
+          isFirstCompletion,
+          streakDays,
+        });
 
         return {
           ...prev,
           starsByLesson: nextStarsMap,
           completedSlugs,
           totalStars,
+          xp: Math.max(
+            (prev.xp ?? 0) + awardedXp,
+            totalStars * 20 + completedSlugs.length * 30
+          ),
           streakDays,
           lastStudiedDate,
         };
@@ -358,7 +378,10 @@ export function useKidsProgress() {
         lessonSlug: slug,
         stars: clamped,
         score: meta?.score ?? Math.round((clamped / 3) * 100),
-        payload: { isReviewReplay: Boolean(meta?.isReview) },
+        payload: {
+          isReviewReplay: Boolean(meta?.isReview),
+          difficulty: meta?.difficulty ?? "easy",
+        },
       });
 
       if (meta?.isReview) {
@@ -373,6 +396,8 @@ export function useKidsProgress() {
           payload: { source: "lesson_replay" },
         });
       }
+
+      return awardedXp;
     },
     [mutate, syncEventToServer]
   );
