@@ -6,20 +6,24 @@ import { usePathname } from "next/navigation";
 import {
   BookOpen,
   BookOpenCheck,
+  Brain,
   Flame,
-  Gift,
   Globe,
+  GraduationCap,
+  HelpCircle,
   Lock,
   LogOut,
   Megaphone,
   Menu,
   Moon,
   Shield,
+  ShieldCheck,
   Sparkles,
   Star,
   Sun,
   Trophy,
   UserPlus,
+  Users,
   X,
   Zap,
 } from "lucide-react";
@@ -63,11 +67,23 @@ export function KidsHeader() {
       ]
     : isLoggedIn
     ? [
-        { href: "/", label: "Bài học của bé", icon: BookOpen, locked: false },
+        { href: "/", label: "Bài học", icon: BookOpen, locked: false },
+        {
+          href: "/on-tap",
+          label: "Ôn tập SRS",
+          icon: Brain,
+          locked: false,
+        },
         {
           href: "/bang-xep-hang",
-          label: "Bảng xếp hạng",
+          label: "Xếp hạng",
           icon: Trophy,
+          locked: false,
+        },
+        {
+          href: "/phu-huynh",
+          label: "Phụ huynh",
+          icon: ShieldCheck,
           locked: false,
         },
         {
@@ -78,11 +94,23 @@ export function KidsHeader() {
         },
       ]
     : [
-        { href: "/", label: "Giới thiệu", icon: BookOpen, locked: false },
+        { href: "/", label: "Trang chủ", icon: BookOpen, locked: false },
         {
-          href: "/#hoc-thu",
-          label: "Học thử",
-          icon: Gift,
+          href: "/phuong-phap",
+          label: "Phương pháp",
+          icon: GraduationCap,
+          locked: false,
+        },
+        {
+          href: "/doi-ngu",
+          label: "Đội ngũ",
+          icon: Users,
+          locked: false,
+        },
+        {
+          href: "/hoi-dap",
+          label: "Hỏi đáp",
+          icon: HelpCircle,
           locked: false,
         },
         {
@@ -91,8 +119,16 @@ export function KidsHeader() {
           icon: Trophy,
           locked: false,
         },
-        { href: "/ai-studio", label: "Tạo bài AI", icon: Sparkles, locked: true },
       ];
+
+  const isNavItemActive = (href: string) => {
+    const basePath = href.split("?")[0].split("#")[0];
+    if (href.includes("?") || href.includes("#")) return false;
+    return (
+      pathname === basePath ||
+      (basePath !== "/" && pathname.startsWith(basePath))
+    );
+  };
 
   return (
     <header className="relative border-b-2 border-amber-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md">
@@ -125,23 +161,20 @@ export function KidsHeader() {
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-1.5">
+          <nav aria-label="Điều hướng chính" className="hidden lg:flex items-center gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const basePath = item.href.split("?")[0];
-              const active =
-                !item.href.includes("?") &&
-                (pathname === basePath ||
-                  (basePath !== "/" && pathname.startsWith(basePath)));
+              const active = isNavItemActive(item.href);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold transition-all whitespace-nowrap ${
+                  aria-current={active ? "page" : undefined}
+                  className={`inline-flex items-center gap-1.5 rounded-2xl px-3 py-2 text-xs xl:text-sm font-extrabold transition-all whitespace-nowrap ${
                     active
                       ? isAdmin
-                        ? "bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-300 border-2 border-violet-300 dark:border-violet-700"
-                        : "bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border-2 border-sky-300 dark:border-sky-700"
+                        ? "bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-300 border-2 border-violet-300 dark:border-violet-700 shadow-2xs"
+                        : "bg-sky-100 dark:bg-sky-950 text-sky-800 dark:text-sky-300 border-2 border-sky-300 dark:border-sky-700 shadow-2xs"
                       : "text-slate-600 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white border-2 border-transparent"
                   }`}
                 >
@@ -154,17 +187,15 @@ export function KidsHeader() {
               );
             })}
 
-            {/* Facebook Community Link (desktop xl+ for admin, lg+ for learners/guests) */}
+            {/* Facebook Community Link (xl+) */}
             <a
               href={FACEBOOK_COMMUNITY_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className={`${
-                isAdmin ? "hidden xl:inline-flex" : "hidden lg:inline-flex"
-              } items-center gap-1.5 rounded-2xl border-2 border-[#1877F2]/25 bg-[#1877F2]/10 dark:bg-blue-950/60 px-3.5 py-2 text-sm font-extrabold text-[#1877F2] dark:text-blue-300 hover:bg-[#1877F2] hover:text-white transition-all whitespace-nowrap`}
+              className="hidden xl:inline-flex items-center gap-1.5 rounded-2xl border-2 border-[#1877F2]/25 bg-[#1877F2]/10 dark:bg-blue-950/60 px-3 py-2 text-xs font-extrabold text-[#1877F2] dark:text-blue-300 hover:bg-[#1877F2] hover:text-white transition-all whitespace-nowrap"
             >
-              <FacebookIcon className="h-4 w-4" />
-              <span>Cộng đồng</span>
+              <FacebookIcon className="h-3.5 w-3.5" />
+              <span>Hỗ trợ</span>
             </a>
           </nav>
         </div>
@@ -252,16 +283,21 @@ export function KidsHeader() {
               </Link>
             )
           ) : (
-            <div className="hidden sm:flex items-center gap-2">
+            <div className="hidden sm:flex items-center gap-1.5">
               <Link
-                href="/auth/login"
-                className="rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                href="/auth/login?next=/phu-huynh"
+                className={`inline-flex items-center gap-1.5 rounded-2xl border-2 px-3 py-2 text-xs sm:text-sm font-extrabold transition-colors whitespace-nowrap ${
+                  pathname === "/auth/login"
+                    ? "border-amber-400 bg-amber-100 dark:bg-amber-950 text-amber-900 dark:text-amber-200"
+                    : "border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-slate-900 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-slate-800"
+                }`}
               >
-                Đăng nhập
+                <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                <span>Phụ huynh</span>
               </Link>
               <Link
                 href="/auth/register"
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-4 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-sky-600 active:translate-y-0.5 transition-all"
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-white hover:bg-sky-600 active:translate-y-0.5 transition-all whitespace-nowrap"
               >
                 <UserPlus className="h-4 w-4" />
                 Đăng ký
@@ -273,7 +309,7 @@ export function KidsHeader() {
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label="Mở menu"
-            className="md:hidden flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-amber-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 cursor-pointer"
+            className="lg:hidden flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-amber-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 cursor-pointer"
           >
             {mobileOpen ? (
               <X className="h-5 w-5" />
@@ -286,15 +322,23 @@ export function KidsHeader() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t-2 border-amber-100 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-4 space-y-2">
+        <div className="lg:hidden border-t-2 border-amber-100 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-4 space-y-2 max-h-[82vh] overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
+            const active = isNavItemActive(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-extrabold text-slate-800 dark:text-slate-100 hover:bg-amber-50 dark:hover:bg-slate-900"
+                className={`flex items-center gap-2.5 rounded-2xl px-4 py-3 text-sm font-extrabold transition-colors ${
+                  active
+                    ? isAdmin
+                      ? "bg-violet-100 dark:bg-violet-950 text-violet-800 dark:text-violet-200 border-2 border-violet-300 dark:border-violet-700"
+                      : "bg-sky-100 dark:bg-sky-950 text-sky-900 dark:text-sky-200 border-2 border-sky-300 dark:border-sky-700"
+                    : "text-slate-800 dark:text-slate-100 hover:bg-amber-50 dark:hover:bg-slate-900 border-2 border-transparent"
+                }`}
               >
                 <Icon
                   className={`h-4 w-4 ${
@@ -304,12 +348,66 @@ export function KidsHeader() {
                   }`}
                 />
                 <span>{item.label}</span>
-                {item.locked && (
+                {active && (
+                  <span className="ml-auto text-[10px] font-black uppercase text-sky-600 dark:text-sky-400">
+                    Đang xem
+                  </span>
+                )}
+                {!active && item.locked && (
                   <Lock className="h-3.5 w-3.5 text-amber-500 ml-auto" />
                 )}
               </Link>
             );
           })}
+
+          {!isAdmin && (
+            <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-amber-100 dark:border-slate-800">
+              <Link
+                href="/kiem-tra-dau-vao"
+                onClick={() => setMobileOpen(false)}
+                className={`rounded-xl px-3 py-2 text-xs font-extrabold ${
+                  isNavItemActive("/kiem-tra-dau-vao")
+                    ? "bg-sky-100 text-sky-800"
+                    : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200"
+                }`}
+              >
+                🎯 Kiểm tra đầu vào
+              </Link>
+              <Link
+                href="/phuong-phap"
+                onClick={() => setMobileOpen(false)}
+                className={`rounded-xl px-3 py-2 text-xs font-extrabold ${
+                  isNavItemActive("/phuong-phap")
+                    ? "bg-sky-100 text-sky-800"
+                    : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200"
+                }`}
+              >
+                🎓 Phương pháp học
+              </Link>
+              <Link
+                href="/doi-ngu"
+                onClick={() => setMobileOpen(false)}
+                className={`rounded-xl px-3 py-2 text-xs font-extrabold ${
+                  isNavItemActive("/doi-ngu")
+                    ? "bg-sky-100 text-sky-800"
+                    : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200"
+                }`}
+              >
+                👩‍🏫 Đội ngũ biên soạn
+              </Link>
+              <Link
+                href="/quyen-rieng-tu"
+                onClick={() => setMobileOpen(false)}
+                className={`rounded-xl px-3 py-2 text-xs font-extrabold ${
+                  isNavItemActive("/quyen-rieng-tu")
+                    ? "bg-sky-100 text-sky-800"
+                    : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200"
+                }`}
+              >
+                🛡️ Quyền riêng tư trẻ
+              </Link>
+            </div>
+          )}
 
           <a
             href={FACEBOOK_COMMUNITY_URL}
@@ -319,7 +417,7 @@ export function KidsHeader() {
             className="flex items-center gap-2.5 rounded-2xl bg-[#1877F2]/10 dark:bg-blue-950/60 border border-[#1877F2]/25 px-4 py-3 text-sm font-extrabold text-[#1877F2] dark:text-blue-300 hover:bg-[#1877F2]/15"
           >
             <FacebookIcon className="h-4 w-4 shrink-0" />
-            <span>Tham gia Cộng đồng Facebook</span>
+            <span>Hỗ trợ Phụ huynh &amp; Cộng đồng Facebook</span>
           </a>
 
           {account ? (
@@ -348,11 +446,11 @@ export function KidsHeader() {
           ) : (
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-amber-100 dark:border-slate-800">
               <Link
-                href="/auth/login"
+                href="/auth/login?next=/phu-huynh"
                 onClick={() => setMobileOpen(false)}
-                className="rounded-2xl border-2 border-slate-200 dark:border-slate-700 py-2.5 text-center text-sm font-extrabold text-slate-700 dark:text-slate-200"
+                className="rounded-2xl border-2 border-amber-300 bg-amber-50 dark:bg-slate-900 py-2.5 text-center text-sm font-black text-amber-900 dark:text-amber-200"
               >
-                Đăng nhập
+                👨‍👩‍👧 Phụ huynh
               </Link>
               <Link
                 href="/auth/register"

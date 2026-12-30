@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authenticateUserRepo } from "@/lib/server/auth-repository";
 import { setSessionCookie } from "@/lib/server/auth-session";
+import { recordSecurityEventRepo } from "@/lib/server/security-store";
 
 export const runtime = "nodejs";
 
@@ -44,6 +45,17 @@ export async function POST(request: Request) {
       sbAccessToken: authResult.sbAccessToken,
       sbRefreshToken: authResult.sbRefreshToken,
     });
+
+    // Record login activity & detect unusual new device (non-blocking)
+    void recordSecurityEventRepo(
+      authResult.user.id,
+      {
+        eventType: "login",
+        request,
+        details: "Đăng nhập thành công vào tài khoản",
+      },
+      { sbAccessToken: authResult.sbAccessToken }
+    ).catch(() => {});
 
     return NextResponse.json({
       ok: true,

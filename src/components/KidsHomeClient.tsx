@@ -5,23 +5,29 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   BarChart3,
   BookOpen,
   BookOpenCheck,
+  Brain,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   ExternalLink,
   Gift,
   GraduationCap,
   Heart,
+  HelpCircle,
   Loader2,
   Lock,
   Megaphone,
+  Mic,
   Search,
   Shield,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Star,
   Trophy,
@@ -32,7 +38,10 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { FacebookCommunitySection } from "@/components/FacebookCommunityButton";
+import {
+  FACEBOOK_COMMUNITY_URL,
+  FacebookCommunitySection,
+} from "@/components/FacebookCommunityButton";
 import { KidVocabVisual, LessonCardArt } from "@/components/KidVocabVisual";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
@@ -719,6 +728,11 @@ export function KidsHomeClient({
                 <Volume2 className="h-3.5 w-3.5" />
                 🇻🇳 Nghe giới thiệu
               </button>
+
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-emerald-800 bg-emerald-50/90 dark:bg-emerald-950/70 px-3 py-1.5 text-[11px] font-black text-emerald-800 dark:text-emerald-300">
+                <Smartphone className="h-3.5 w-3.5" />
+                Bản Điện thoại &amp; Học ngoại tuyến
+              </span>
             </div>
 
             {isLoggedIn && account ? (
@@ -750,11 +764,36 @@ export function KidsHomeClient({
                   )}
 
                   <Link
-                    href="/bang-xep-hang"
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-amber-500 border-b-4 border-amber-700 px-5 py-3.5 text-base font-black text-white shadow-sm hover:bg-amber-600 active:translate-y-0.5 transition-all"
+                    href="/on-tap"
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-5 py-3.5 text-sm sm:text-base font-black text-white shadow-sm hover:bg-sky-600 active:translate-y-0.5 transition-all"
                   >
-                    <Trophy className="h-5 w-5" />
-                    <span>Bảng xếp hạng</span>
+                    <Brain className="h-5 w-5" />
+                    <span>Ôn tập thông minh</span>
+                  </Link>
+
+                  <Link
+                    href="/phu-huynh"
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white dark:bg-slate-800 border-2 border-amber-300 dark:border-amber-700 px-4 py-3.5 text-sm font-black text-amber-900 dark:text-amber-200 shadow-xs hover:bg-amber-50 transition-all"
+                  >
+                    <ShieldCheck className="h-5 w-5 text-amber-600" />
+                    <span>Báo cáo Phụ huynh</span>
+                  </Link>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-extrabold">
+                  <Link
+                    href="/kiem-tra-dau-vao"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white/85 dark:bg-slate-800/90 border border-sky-200 dark:border-slate-700 px-3 py-1.5 text-sky-800 dark:text-sky-300 hover:border-sky-400"
+                  >
+                    <Award className="h-3.5 w-3.5" />
+                    Kiểm tra đầu vào CEFR
+                  </Link>
+                  <Link
+                    href="/bang-xep-hang"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white/85 dark:bg-slate-800/90 border border-amber-200 dark:border-slate-700 px-3 py-1.5 text-amber-800 dark:text-amber-300 hover:border-amber-400"
+                  >
+                    <Trophy className="h-3.5 w-3.5" />
+                    Bảng xếp hạng XP
                   </Link>
                 </div>
               </>
@@ -771,31 +810,54 @@ export function KidsHomeClient({
                 <p className="text-sm sm:text-lg font-semibold text-slate-700 dark:text-slate-300 leading-relaxed max-w-2xl">
                   <strong>1.000 bài học riêng biệt cho mỗi độ tuổi</strong> (3–5
                   tuổi, 6–7 tuổi, 8–10 tuổi), sắp xếp từ{" "}
-                  <strong>Dễ đến Khó</strong> theo 20 chủ đề quen thuộc. Mỗi
-                  thẻ 1 hình minh họa độc bản, giọng đọc chuẩn 24 kHz và{" "}
-                  <strong>Bảng xếp hạng XP</strong> giúp bé hào hứng mỗi ngày.
+                  <strong>Dễ đến Khó</strong> theo 20 chủ đề quen thuộc. Kèm{" "}
+                  <strong>Ôn tập thông minh SRS</strong>, chấm điểm phát âm AI
+                  và <strong>Báo cáo tiến độ tuần</strong> cho phụ huynh.
                 </p>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 pt-1">
                   <a
                     href="#hoc-thu"
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-6 py-3.5 text-base font-black text-white shadow-sm hover:bg-emerald-600 active:translate-y-0.5 transition-all"
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 px-5 py-3.5 text-sm sm:text-base font-black text-white shadow-sm hover:bg-emerald-600 active:translate-y-0.5 transition-all"
                   >
                     <Gift className="h-5 w-5" />
                     <span>
                       {trialCompleted
-                        ? "Xem kết quả học thử & Mở khóa"
-                        : "Học thử miễn phí ngay"}
+                        ? "Xem kết quả học thử"
+                        : "Học thử miễn phí"}
                     </span>
-                    <ArrowRight className="h-5 w-5" />
+                    <ArrowRight className="h-4 w-4" />
                   </a>
 
                   <Link
                     href="/auth/register"
-                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-6 py-3.5 text-base font-black text-white shadow-sm hover:bg-sky-600 active:translate-y-0.5 transition-all"
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-5 py-3.5 text-sm sm:text-base font-black text-white shadow-sm hover:bg-sky-600 active:translate-y-0.5 transition-all"
                   >
                     <UserPlus className="h-5 w-5" />
-                    <span>Đăng ký mở khóa 1.000 bài</span>
+                    <span>Đăng ký cho bé</span>
+                  </Link>
+
+                  <Link
+                    href="/auth/login?next=/phu-huynh"
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl border-2 border-amber-400 bg-white dark:bg-slate-800 px-4 py-3.5 text-sm font-black text-amber-900 dark:text-amber-200 shadow-xs hover:bg-amber-50 dark:hover:bg-slate-700 transition-all"
+                  >
+                    <ShieldCheck className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                    <span>Đăng nhập Phụ huynh</span>
+                  </Link>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs font-extrabold">
+                  <Link
+                    href="/kiem-tra-dau-vao"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-800 border border-sky-200 dark:border-slate-700 px-3 py-1.5 text-sky-800 dark:text-sky-300 hover:border-sky-400"
+                  >
+                    🎯 Kiểm tra đầu vào 3 phút
+                  </Link>
+                  <Link
+                    href="/phuong-phap"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white/90 dark:bg-slate-800 border border-emerald-200 dark:border-slate-700 px-3 py-1.5 text-emerald-800 dark:text-emerald-300 hover:border-emerald-400"
+                  >
+                    🎓 Xem phương pháp giáo dục
                   </Link>
                 </div>
 
@@ -1382,6 +1444,265 @@ export function KidsHomeClient({
                 {item.desc}
               </p>
             </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 2C. EVIDENCE OF EFFECTIVENESS, CONTENT QUALITY, PARENT PORTAL & CHILD SAFETY */}
+      <section className="rounded-[2rem] border-2 border-sky-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-9 shadow-sm space-y-7">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="space-y-2 max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950 px-3.5 py-1 text-xs font-black text-emerald-800 dark:text-emerald-300">
+              <ShieldCheck className="h-4 w-4" />
+              Bằng chứng hiệu quả • Minh bạch học thuật • An toàn trẻ 3–10 tuổi
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white leading-tight">
+              Vì sao phụ huynh tin chọn Tiếng anh cho bé?
+            </h2>
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+              Mọi bài học đều đo lường được tiến bộ thực tế theo tuần, áp dụng
+              khoa học ghi nhớ ngắt quãng (SRS) và bảo vệ quyền riêng tư trẻ em
+              theo 8 lớp an toàn chuyên biệt.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={FACEBOOK_COMMUNITY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-2xl bg-[#1877F2] px-4 py-2.5 text-xs font-black text-white hover:bg-[#1464cf] shadow-xs"
+            >
+              💬 Liên hệ Hỗ trợ Phụ huynh
+            </a>
+            <Link
+              href="/hoi-dap"
+              className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 px-4 py-2.5 text-xs font-black text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <HelpCircle className="h-4 w-4" />
+              Xem FAQ
+            </Link>
+          </div>
+        </div>
+
+        {/* 4 Verifiable Quality & Proof Metrics */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {[
+            {
+              value: "3.000",
+              label: "Bài học độc bản",
+              detail: "1.000 bài/độ tuổi • 20 chủ đề • Chuẩn CEFR Pre-A1 → A2",
+              cls: "border-sky-200 bg-sky-50/70 dark:bg-sky-950/30 dark:border-sky-900 text-sky-900 dark:text-sky-200",
+            },
+            {
+              value: "15.000",
+              label: "Hình minh họa riêng",
+              detail: "1 thẻ = 1 từ + 1 hình riêng biệt, không trùng lặp gây nhiễu",
+              cls: "border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-900 text-amber-900 dark:text-amber-200",
+            },
+            {
+              value: "24 kHz",
+              label: "Giọng chuẩn & AI chấm %",
+              detail: "Bấm phát tức thì + chấm điểm phát âm AI theo thời gian thực",
+              cls: "border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/30 dark:border-emerald-900 text-emerald-900 dark:text-emerald-200",
+            },
+            {
+              value: "8 lớp",
+              label: "Bảo vệ trẻ 3–10 tuổi",
+              detail: "0 quảng cáo • Khóa PIN phụ huynh • Đồng thuận & Nhật ký đăng nhập",
+              cls: "border-violet-200 bg-violet-50/70 dark:bg-violet-950/30 dark:border-violet-900 text-violet-900 dark:text-violet-200",
+            },
+          ].map((m) => (
+            <div key={m.label} className={`rounded-3xl border-2 p-4 space-y-1 ${m.cls}`}>
+              <p className="text-2xl sm:text-3xl font-black">{m.value}</p>
+              <p className="text-xs sm:text-sm font-black">{m.label}</p>
+              <p className="text-[11px] font-semibold opacity-80 leading-relaxed">
+                {m.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        {/* 2 Flagship Investment Pillars: Parent Weekly Report + Smart SRS Review */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {/* Pillar 1: Parent Weekly Progress Report */}
+          <div className="rounded-3xl border-2 border-amber-200 dark:border-amber-900/70 bg-gradient-to-br from-amber-50/80 via-white to-orange-50/50 dark:from-slate-900 dark:to-amber-950/30 p-5 sm:p-6 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 dark:bg-amber-950 px-3 py-1 text-xs font-black text-amber-800 dark:text-amber-300">
+                  👨‍👩‍👧 Trọng tâm #1 • Cổng Phụ huynh
+                </span>
+                <span className="text-xs font-black text-emerald-700 dark:text-emerald-400">
+                  🔒 Khóa PIN 4 số
+                </span>
+              </div>
+              <h3 className="text-xl font-black text-slate-900 dark:text-white">
+                Báo cáo tiến độ tuần &amp; Kiểm soát an toàn cho bé
+              </h3>
+              <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+                Phụ huynh nắm rõ ngay biểu đồ số phút bé học 7 ngày qua, điểm
+                phát âm AI trung bình, danh sách từ bé hay quên, đồng thời đặt
+                giới hạn thời gian học/ngày (15–60 phút), khóa chỉnh sửa tài
+                khoản và sao lưu dữ liệu JSON.
+              </p>
+
+              {/* Visual Mini Weekly Chart Preview */}
+              <div className="rounded-2xl border border-amber-200/80 dark:border-slate-700 bg-white dark:bg-slate-950 p-3.5 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-black text-slate-600 dark:text-slate-300">
+                  <span>📊 Mẫu biểu đồ 7 ngày (phút/ngày)</span>
+                  <span className="text-emerald-600">Mục tiêu: 20p/ngày ✓</span>
+                </div>
+                <div className="grid grid-cols-7 gap-1.5 items-end h-16 pt-2">
+                  {[
+                    { d: "T2", h: 55 },
+                    { d: "T3", h: 75 },
+                    { d: "T4", h: 45 },
+                    { d: "T5", h: 90 },
+                    { d: "T6", h: 70 },
+                    { d: "T7", h: 100 },
+                    { d: "CN", h: 80 },
+                  ].map((bar) => (
+                    <div key={bar.d} className="flex flex-col items-center gap-1 h-full justify-end">
+                      <div
+                        className="w-full rounded-t-md bg-gradient-to-t from-amber-500 to-sky-400"
+                        style={{ height: `${bar.h}%` }}
+                      />
+                      <span className="text-[10px] font-bold text-slate-400">
+                        {bar.d}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={isLoggedIn ? "/phu-huynh" : "/auth/login?next=/phu-huynh"}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl bg-amber-500 border-b-4 border-amber-700 px-4 py-2.5 text-xs sm:text-sm font-black text-white hover:bg-amber-600"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                {isLoggedIn ? "Mở Báo cáo tuần Phụ huynh" : "Đăng nhập Phụ huynh"}
+              </Link>
+              <Link
+                href="/quyen-rieng-tu"
+                className="inline-flex items-center justify-center gap-1 rounded-2xl border-2 border-amber-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-xs font-black text-slate-700 dark:text-slate-200"
+              >
+                🛡️ Quyền riêng tư
+              </Link>
+            </div>
+          </div>
+
+          {/* Pillar 2: Smart SRS Review + AI Pronunciation + Placement + Offline */}
+          <div className="rounded-3xl border-2 border-sky-200 dark:border-sky-900/70 bg-gradient-to-br from-sky-50/80 via-white to-emerald-50/50 dark:from-slate-900 dark:to-sky-950/30 p-5 sm:p-6 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-100 dark:bg-sky-950 px-3 py-1 text-xs font-black text-sky-800 dark:text-sky-300">
+                  🧠 Trọng tâm #2 • Ôn tập thông minh SRS
+                </span>
+                <span className="text-xs font-black text-sky-700 dark:text-sky-400">
+                  +15 XP / phiên
+                </span>
+              </div>
+              <h3 className="text-xl font-black text-slate-900 dark:text-white">
+                Tự nhắc từ bé hay quên • Chấm phát âm AI &amp; Học ngoại tuyến
+              </h3>
+              <p className="text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+                Mỗi câu bé trả lời sai trong bài học được tự động đưa vào sổ tay
+                SRS 3 hộp trí nhớ (1 ngày → 3 ngày → 7 ngày). Kết hợp kiểm tra
+                đầu vào CEFR, chấm điểm phát âm AI và tải bài học không cần
+                Internet.
+              </p>
+
+              <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                <div className="rounded-2xl border border-sky-100 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 flex items-center gap-2">
+                  <Mic className="h-4 w-4 text-rose-500 shrink-0" />
+                  <span className="text-slate-700 dark:text-slate-200">
+                    AI chấm % phát âm
+                  </span>
+                </div>
+                <div className="rounded-2xl border border-sky-100 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 flex items-center gap-2">
+                  <Download className="h-4 w-4 text-emerald-600 shrink-0" />
+                  <span className="text-slate-700 dark:text-slate-200">
+                    Tải bài học ngoại tuyến
+                  </span>
+                </div>
+                <div className="rounded-2xl border border-sky-100 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 flex items-center gap-2">
+                  <Award className="h-4 w-4 text-amber-500 shrink-0" />
+                  <span className="text-slate-700 dark:text-slate-200">
+                    12 Huy hiệu thành tích
+                  </span>
+                </div>
+                <div className="rounded-2xl border border-sky-100 dark:border-slate-700 bg-white dark:bg-slate-950 p-3 flex items-center gap-2">
+                  <Smartphone className="h-4 w-4 text-sky-600 shrink-0" />
+                  <span className="text-slate-700 dark:text-slate-200">
+                    Mượt trên điện thoại
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/on-tap"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-4 py-2.5 text-xs sm:text-sm font-black text-white hover:bg-sky-600"
+              >
+                <Brain className="h-4 w-4" />
+                Mở Ôn tập thông minh
+              </Link>
+              <Link
+                href="/kiem-tra-dau-vao"
+                className="inline-flex items-center justify-center gap-1 rounded-2xl border-2 border-sky-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-xs font-black text-sky-800 dark:text-sky-300"
+              >
+                🎯 Kiểm tra đầu vào
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        {/* Dedicated Trust Pages Bar */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+          {[
+            {
+              href: "/phuong-phap",
+              emoji: "🎓",
+              title: "Phương pháp giáo dục",
+              sub: "4 trụ cột sư phạm cho trẻ 3–10 tuổi",
+            },
+            {
+              href: "/doi-ngu",
+              emoji: "👩‍🏫",
+              title: "Đội ngũ & Nguồn nội dung",
+              sub: "Chuẩn Cambridge Starters/Movers & kiểm duyệt 4 bước",
+            },
+            {
+              href: "/hoi-dap",
+              emoji: "❓",
+              title: "Câu hỏi thường gặp",
+              sub: "Giải đáp học phí, thiết bị, ngoại tuyến & bảo mật",
+            },
+            {
+              href: "/quyen-rieng-tu",
+              emoji: "🛡️",
+              title: "Quyền riêng tư trẻ em",
+              sub: "8 cam kết bảo vệ dữ liệu & đồng thuận phụ huynh",
+            },
+          ].map((card) => (
+            <Link
+              key={card.href}
+              href={card.href}
+              className="group rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-4 hover:border-sky-400 transition-all flex items-start gap-3"
+            >
+              <span className="text-2xl shrink-0">{card.emoji}</span>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-white group-hover:text-sky-600 flex items-center gap-1">
+                  {card.title}
+                  <ArrowRight className="h-3.5 w-3.5 opacity-60 group-hover:translate-x-0.5 transition-transform" />
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                  {card.sub}
+                </p>
+              </div>
+            </Link>
           ))}
         </div>
       </section>

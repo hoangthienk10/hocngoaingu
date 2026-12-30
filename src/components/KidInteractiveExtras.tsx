@@ -9,6 +9,8 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
+import { useKidsAuth } from "@/context/KidsAuthContext";
+import { recordPronunciationScore } from "@/lib/smart-review";
 import {
   speakSequence,
   speakVietnamese,
@@ -56,8 +58,36 @@ function normalizeSpoken(raw: string): string {
     .trim();
 }
 
+function computePronunciationAccuracy(heard: string, target: string): number {
+  const a = normalizeSpoken(heard);
+  const b = normalizeSpoken(target);
+  if (!a || !b) return 0;
+  if (a === b || a.includes(b) || b.includes(a)) return 96;
+
+  // Classic Levenshtein edit distance converted to 0-100% similarity score
+  const m = a.length;
+  const n = b.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, () =>
+    Array(n + 1).fill(0)
+  );
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(
+        dp[i - 1][j] + 1,
+        dp[i][j - 1] + 1,
+        dp[i - 1][j - 1] + cost
+      );
+    }
+  }
+  const maxLen = Math.max(m, n);
+  return Math.max(15, Math.round((1 - dp[m][n] / maxLen) * 100));
+}
+
 /**
- * 100% FREE Kid-Friendly Speaking Practice Button using browser Web Speech Recognition.
+ * 100% FREE Kid-Friendly AI Pronunciation Evaluation Button using Web Speech Recognition + phonetic scoring.
  */
 export function VoiceRepeatButton({
   word,
@@ -66,11 +96,14 @@ export function VoiceRepeatButton({
   word: string;
   speechRate: number;
 }) {
+  const { account } = useKidsAuth();
+  const scope = account ? account.id : "guest";
   const [supported, setSupported] = useState(false);
   const [listening, setListening] = useState(false);
   const [result, setResult] = useState<{
     status: "matched" | "retry";
     heard: string;
+    score: number;
   } | null>(null);
   const recRef = useRef<SpeechRecognitionInstanceLike | null>(null);
 
@@ -117,30 +150,21 @@ export function VoiceRepeatButton({
 
       rec.onresult = (ev) => {
         const heard = ev.results?.[0]?.[0]?.transcript ?? "";
-        const normHeard = normalizeSpoken(heard);
-        const normTarget = normalizeSpoken(word);
+        const score = computePronunciationAccuracy(heard, word);
+        const matched = score >= 75;
 
-        const matched =
-          normHeard.length > 0 &&
-          (normHeard === normTarget ||
-            normHeard.includes(normTarget) ||
-            normTarget.includes(normHeard));
-
+        recordPronunciationScore(scope, score);
         setListening(false);
         if (matched) {
-          setResult({ status: "matched", heard });
-          speakSequence([
-            { lang: "vi", text: "Giỏi quá! Bé đọc từ", pauseAfterMs: 320 },
-            { lang: "en", text: word, rate: speechRate, pauseAfterMs: 450 },
-            { lang: "vi", text: "thật to và chuẩn luôn!" },
-          ]);
+          setResult({ status: "matched", heard, score });
+          speakVietnamese("Giỏi quá! Bé phát âm thật to và chuẩn luôn!");
         } else {
-          setResult({ status: "retry", heard });
+          setResult({ status: "retry", heard, score });
           speakSequence([
             {
               lang: "vi",
               text: "Bé cố gắng rất tốt! Nghe cô đọc lại một lần rồi thử nói lại nhé!",
-              pauseAfterMs: 700,
+              pauseAfterMs: 450,
             },
             { lang: "en", text: word, rate: speechRate },
           ]);
@@ -188,29 +212,35 @@ export function VoiceRepeatButton({
 
       {result && (
         <div
-          className={`flex items-center justify-center gap-2 rounded-2xl border px-3.5 py-2 text-xs sm:text-sm font-extrabold ${
+          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs sm:text-sm font-extrabold ${
             result.status === "matched"
               ? "border-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200"
               : "border-amber-300 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200"
           }`}
         >
-          {result.status === "matched" ? (
-            <>
+          <div className="flex items-center gap-2">
+            {result.status === "matched" ? (
               <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span>
-                🎉 Siêu chuẩn! Cô nghe bé đọc rõ từ &ldquo;{result.heard}&rdquo;
-                rồi!
-              </span>
-            </>
-          ) : (
-            <>
+            ) : (
               <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
-              <span>
-                Bé nói gần đúng rồi ({result.heard || "hơi nhỏ"}). Thử đọc lại
-                to rõ hơn nhé!
-              </span>
-            </>
-          )}
+            )}
+            <span>
+              {result.status === "matched"
+                ? `🎉 Phát âm chuẩn! AI nghe rõ "${result.heard}"`
+                : `AI nghe "${result.heard || "hơi nhỏ"}" — Bé mở miệng rõ hơn và đọc lại nhé!`}
+            </span>
+          </div>
+          <span
+            className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-black ${
+              result.score >= 85
+                ? "bg-emerald-500 text-white"
+                : result.score >= 65
+                ? "bg-amber-500 text-white"
+                : "bg-rose-500 text-white"
+            }`}
+          >
+            Độ chuẩn AI: {result.score}%
+          </span>
         </div>
       )}
     </div>

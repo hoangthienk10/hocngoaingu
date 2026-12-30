@@ -7,6 +7,8 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  Clock,
+  Download,
   Gamepad2,
   Gift,
   Lock,
@@ -29,6 +31,18 @@ import {
 import { KidVocabVisual } from "@/components/KidVocabVisual";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
+import {
+  getOfflineLessonBySlug,
+  isLessonSavedOffline,
+  saveLessonOffline,
+} from "@/lib/offline-lessons";
+import {
+  addStudiedCardsToSrs,
+  addStudyMinutesToday,
+  getTodayMinutesStudied,
+  incrementLessonsToday,
+  recordSrsMistake,
+} from "@/lib/smart-review";
 import {
   ensureVoicesLoaded,
   prefetchTtsBatch,
@@ -63,7 +77,14 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
 
   const lesson: KidLesson | null =
     staticLesson ??
-    (isReady ? progress.aiLessons.find((l) => l.slug === slug) ?? null : null);
+    (isReady ? progress.aiLessons.find((l) => l.slug === slug) ?? null : null) ??
+    (typeof window !== "undefined" ? getOfflineLessonBySlug(slug) : null);
+
+  const studyScope = account ? account.id : "guest";
+  const [savedOffline, setSavedOffline] = useState(false);
+  const [savingOffline, setSavingOffline] = useState(false);
+  const [screenTimeExceeded, setScreenTimeExceeded] = useState(false);
+  const [dailyLimitMinutes, setDailyLimitMinutes] = useState<number>(60);
 
   const [step, setStep] = useState<"cards" | "story" | "game">("cards");
   const [speechRate, setSpeechRate] = useState<0.78 | 0.94>(0.78);
@@ -102,7 +123,38 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
   useEffect(() => {
     setGuestTrial(readGuestTrialState());
     setTrialStateLoaded(true);
-  }, []);
+    setSavedOffline(isLessonSavedOffline(slug));
+  }, [slug]);
+
+  // Track study minutes & respect parent daily screen-time limit
+  useEffect(() => {
+    if (!lesson || !account || account.role === "admin") return;
+    let cancelled = false;
+    fetch("/api/account/parent-controls")
+      .then((r) => r.json())
+      .then((d: { ok?: boolean; controls?: { dailyLimitMinutes?: number } }) => {
+        if (!cancelled && d.ok && d.controls?.dailyLimitMinutes) {
+          const limit = d.controls.dailyLimitMinutes;
+          setDailyLimitMinutes(limit);
+          if (getTodayMinutesStudied(studyScope) >= limit) {
+            setScreenTimeExceeded(true);
+          }
+        }
+      })
+      .catch(() => {});
+
+    const interval = setInterval(() => {
+      const updatedMin = addStudyMinutesToday(studyScope, 1);
+      if (updatedMin >= dailyLimitMinutes) {
+        setScreenTimeExceeded(true);
+      }
+    }, 60_000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [account, dailyLimitMinutes, lesson, studyScope]);
 
   const stopAllAudio = useCallback(() => {
     storySessionRef.current += 1;
@@ -640,6 +692,12 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
       setCorrectCount((prev) => prev + 1);
       speakVietnamese(currentQuiz.praiseVi);
     } else {
+      const missedCard = lesson.vocabCards.find(
+        (c) => c.word === currentQuiz.correctLabel
+      );
+      if (missedCard) {
+        recordSrsMistake(studyScope, lesson.stage, lesson.slug, missedCard);
+      }
       speakEnglish(currentQuiz.correctLabel, { rate: speechRate });
     }
   };
@@ -662,6 +720,9 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
         difficulty: lesson.difficulty ?? "easy",
       });
       setEarnedXp(gainedXp);
+      addStudiedCardsToSrs(studyScope, lesson.stage, lesson.slug, lesson.vocabCards);
+      incrementLessonsToday(studyScope);
+      addStudyMinutesToday(studyScope, Math.max(2, lesson.durationMinutes));
 
       if (isGuestTrialMode) {
         const doneState = markGuestTrialCompleted(lesson.slug);
@@ -684,6 +745,50 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
     setCorrectCount(0);
     setGameFinished(false);
   };
+
+  const handleSaveOffline = async () => {
+    if (savingOffline) return;
+    setSavingOffline(true);
+    try {
+      const res = await saveLessonOffline(lesson);
+      if (res.ok) setSavedOffline(true);
+    } finally {
+      setSavingOffline(false);
+    }
+  };
+
+  if (screenTimeExceeded && !isAdmin) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-14">
+        <div className="rounded-[2rem] border-2 border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 p-8 text-center shadow-sm space-y-5">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-100 dark:bg-amber-950 text-amber-600">
+            <Clock className="h-9 w-9" />
+          </div>
+          <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+            Bé đã học đủ {dailyLimitMinutes} phút hôm nay rồi! 🌙
+          </h1>
+          <p className="text-sm font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
+            Theo cài đặt bảo vệ mắt của Ba Mẹ, hôm nay bé nghỉ ngơi, uống nước
+            và vận động nhé. Ngày mai mình cùng học tiếp nha!
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 pt-1">
+            <Link
+              href="/phu-huynh"
+              className="rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-5 py-3 text-sm font-black text-white"
+            >
+              Phụ huynh điều chỉnh thời lượng
+            </Link>
+            <Link
+              href="/"
+              className="rounded-2xl border-2 border-slate-200 dark:border-slate-700 px-5 py-3 text-sm font-extrabold text-slate-700 dark:text-slate-200"
+            >
+              Về trang chủ
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl px-4 sm:px-6 py-6 sm:py-9 space-y-6">
@@ -824,6 +929,23 @@ export function KidLessonPlayer({ slug, staticLesson }: KidLessonPlayerProps) {
               >
                 <Volume2 className="h-3.5 w-3.5" />
                 🇻🇳 Nghe hướng dẫn
+              </button>
+              <button
+                type="button"
+                disabled={savingOffline}
+                onClick={() => void handleSaveOffline()}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border-2 px-3 py-1.5 text-xs font-black transition-colors cursor-pointer ${
+                  savedOffline
+                    ? "border-emerald-300 bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
+                    : "border-sky-200 dark:border-slate-700 bg-sky-50 dark:bg-slate-800 text-sky-700 dark:text-sky-300 hover:bg-sky-100"
+                }`}
+              >
+                <Download className="h-3.5 w-3.5" />
+                {savingOffline
+                  ? "Đang lưu..."
+                  : savedOffline
+                  ? "✓ Đã lưu ngoại tuyến"
+                  : "Lưu học ngoại tuyến"}
               </button>
             </div>
           </div>

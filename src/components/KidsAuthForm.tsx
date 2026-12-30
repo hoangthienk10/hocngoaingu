@@ -9,11 +9,13 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  KeyRound,
   LogOut,
   Mail,
   MailCheck,
   RefreshCw,
   ShieldCheck,
+  Users,
 } from "lucide-react";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import {
@@ -50,6 +52,14 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [stage, setStage] = useState<KidStage>("primary_1_2");
   const [mascot, setMascot] = useState<MascotId>("bunny");
+  const [parentalConsent, setParentalConsent] = useState(false);
+
+  // Account recovery state (Login mode)
+  const [showRecover, setShowRecover] = useState(false);
+  const [recoverEmail, setRecoverEmail] = useState("");
+  const [recoverLoading, setRecoverLoading] = useState(false);
+  const [recoverNotice, setRecoverNotice] = useState<string | null>(null);
+  const isParentLoginFlow = nextPath === "/phu-huynh";
 
   // Confirmation link sent state
   const [confirmationSent, setConfirmationSent] = useState(false);
@@ -140,6 +150,12 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
       setError("Mật khẩu cần có ít nhất 6 ký tự.");
       return;
     }
+    if (!parentalConsent) {
+      setError(
+        "Cần có sự đồng ý của phụ huynh / người giám hộ hợp pháp trước khi tạo tài khoản cho bé dưới 16 tuổi."
+      );
+      return;
+    }
 
     setLoading(true);
     try {
@@ -152,6 +168,7 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
           password,
           stage,
           mascot,
+          parentalConsent: true,
         }),
       });
       const data = (await res.json()) as {
@@ -221,6 +238,37 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
     }
   };
 
+  const handleRecoverSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setRecoverNotice(null);
+    setRecoverLoading(true);
+    try {
+      const res = await fetch("/api/auth/recover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: recoverEmail.trim() }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setError(data.error ?? "Không thể gửi email khôi phục lúc này.");
+        return;
+      }
+      setRecoverNotice(
+        data.message ??
+          "Đã gửi liên kết đặt lại mật khẩu vào hộp thư phụ huynh!"
+      );
+    } catch {
+      setError("Lỗi kết nối khi yêu cầu khôi phục tài khoản.");
+    } finally {
+      setRecoverLoading(false);
+    }
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -257,14 +305,22 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
               ? confirmationSent
                 ? "Kiểm tra hộp thư Email của bạn"
                 : "Đăng ký tài khoản Tiếng anh cho bé"
+              : isParentLoginFlow
+              ? "Đăng nhập dành cho Phụ huynh"
               : "Đăng nhập Tiếng anh cho bé"}
           </h1>
+          {isParentLoginFlow && mode === "login" && (
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-black text-sky-800">
+              <Users className="h-3.5 w-3.5" />
+              <span>Xem Báo cáo tuần, Giới hạn thời gian &amp; Khóa PIN bảo vệ bé</span>
+            </div>
+          )}
           <p className="text-xs sm:text-sm font-semibold text-slate-500">
             {mode === "register"
               ? confirmationSent
                 ? "Nhấn vào đường link xác nhận trong Email để kích hoạt tài khoản ngay"
                 : "Hệ thống sẽ gửi đường link xác nhận đăng ký trực tiếp tới Email phụ huynh"
-              : "Đăng nhập bằng Email, Tên đăng nhập (username) hoặc Số điện thoại"}
+              : "Đăng nhập bằng Email phụ huynh, Tên đăng nhập hoặc Số điện thoại"}
           </p>
         </div>
 
@@ -436,9 +492,33 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
               </div>
             </div>
 
+            {/* Parental Consent & Data Minimization (Child Privacy 3-10 years old) */}
+            <label className="flex items-start gap-2.5 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 p-3.5 text-xs font-bold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={parentalConsent}
+                onChange={(e) => setParentalConsent(e.target.checked)}
+                required
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+              />
+              <span className="leading-relaxed">
+                Tôi là <strong>phụ huynh / người giám hộ hợp pháp</strong> và
+                đồng ý tạo tài khoản học tập cho bé theo{" "}
+                <Link
+                  href="/quyen-rieng-tu"
+                  target="_blank"
+                  className="font-black text-emerald-700 underline hover:text-emerald-900"
+                >
+                  Chính sách Quyền riêng tư Trẻ em (3–10 tuổi)
+                </Link>
+                . Nền tảng chỉ lưu tên gọi/biệt danh của bé và email phụ huynh
+                (không thu thập ảnh chân dung hay vị trí).
+              </span>
+            </label>
+
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !parentalConsent}
               className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-5 py-3.5 text-base font-black text-white hover:bg-sky-600 disabled:opacity-60 active:translate-y-0.5 transition-all cursor-pointer"
             >
               <ShieldCheck className="h-5 w-5" />
@@ -581,8 +661,65 @@ export function KidsAuthForm({ mode }: KidsAuthFormProps) {
               disabled={loading}
               className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-5 py-3.5 text-base font-black text-white hover:bg-sky-600 disabled:opacity-60 active:translate-y-0.5 transition-all cursor-pointer"
             >
-              <span>{loading ? "Đang đăng nhập..." : "Đăng nhập ngay 🚀"}</span>
+              <span>
+                {loading
+                  ? "Đang đăng nhập..."
+                  : isParentLoginFlow
+                  ? "Đăng nhập vào Cổng Phụ huynh 🛡️"
+                  : "Đăng nhập ngay 🚀"}
+              </span>
             </button>
+
+            <div className="flex items-center justify-between text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRecover((prev) => !prev);
+                  setRecoverNotice(null);
+                  setError(null);
+                }}
+                className="inline-flex items-center gap-1 text-sky-700 hover:underline cursor-pointer"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                Quên mật khẩu / Khôi phục tài khoản?
+              </button>
+              <Link
+                href="/quyen-rieng-tu"
+                className="text-slate-500 hover:text-slate-800 hover:underline"
+              >
+                An toàn trẻ em
+              </Link>
+            </div>
+
+            {showRecover && (
+              <div className="rounded-2xl border-2 border-sky-200 bg-sky-50/70 p-4 space-y-3">
+                <p className="text-xs font-black text-sky-900">
+                  Khôi phục mật khẩu qua Email phụ huynh
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="email"
+                    value={recoverEmail}
+                    onChange={(e) => setRecoverEmail(e.target.value)}
+                    placeholder="Nhập email phụ huynh đã đăng ký"
+                    className="flex-1 rounded-xl border-2 border-white bg-white px-3.5 py-2 text-xs font-bold text-slate-900 focus:border-sky-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={recoverLoading || !recoverEmail.includes("@")}
+                    onClick={handleRecoverSubmit}
+                    className="rounded-xl bg-sky-600 px-4 py-2 text-xs font-black text-white hover:bg-sky-700 disabled:opacity-50 cursor-pointer"
+                  >
+                    {recoverLoading ? "Đang gửi..." : "Gửi link khôi phục"}
+                  </button>
+                </div>
+                {recoverNotice && (
+                  <p className="text-xs font-bold text-emerald-700">
+                    ✅ {recoverNotice}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="pt-3 border-t border-amber-100 text-center space-y-2">
               <p className="text-[11px] font-extrabold text-slate-400 uppercase">

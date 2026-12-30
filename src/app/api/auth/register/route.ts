@@ -39,7 +39,19 @@ export async function POST(request: Request) {
       stage?: KidStage;
       mascot?: MascotId;
       role?: string;
+      parentalConsent?: boolean;
     };
+
+    if (body.parentalConsent === false) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "Phụ huynh cần xác nhận đồng ý với Chính sách quyền riêng tư cho trẻ em trước khi tạo tài khoản.",
+        },
+        { status: 400 }
+      );
+    }
 
     // Security guard: disallow self-assigning admin role during registration
     if (body.role && body.role !== "user") {
@@ -101,6 +113,8 @@ export async function POST(request: Request) {
             stage,
             mascot,
             contact_type: "email",
+            parental_consent_accepted: true,
+            parental_consent_at: new Date().toISOString(),
           },
         },
       });

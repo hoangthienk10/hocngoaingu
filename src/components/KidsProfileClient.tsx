@@ -9,11 +9,13 @@ import {
   Edit3,
   Flame,
   History,
+  Lock,
   LogOut,
   Mail,
   Phone,
   RotateCcw,
   Shield,
+  ShieldCheck,
   Sparkles,
   Star,
   UserPlus,
@@ -22,7 +24,9 @@ import {
 } from "lucide-react";
 import { useKidsAuth } from "@/context/KidsAuthContext";
 import { useKidsProgress } from "@/hooks/use-kids-progress";
-import type { EstimatedCefrLevel } from "@/types/admin";
+import { computeAchievementBadges } from "@/lib/badges";
+import { listOfflineLessons } from "@/lib/offline-lessons";
+import { readSmartStudyStore } from "@/lib/smart-review";
 import type { LearningEventType } from "@/types/learning";
 import {
   KID_STAGE_META,
@@ -33,31 +37,6 @@ import {
 
 const MASCOT_IDS: MascotId[] = ["bunny", "bear", "dino", "cat", "fox", "panda"];
 
-const QUICK_PLACEMENT_QUESTIONS = [
-  {
-    id: "q1",
-    prompt: "Con vật nào là 'Elephant'?",
-    options: ["🐘 Con voi", "🐱 Con mèo", "🐶 Con chó"],
-    answer: "🐘 Con voi",
-  },
-  {
-    id: "q2",
-    prompt: "Điền từ đúng: 'She ___ a red apple.'",
-    options: ["has", "have", "are"],
-    answer: "has",
-  },
-  {
-    id: "q3",
-    prompt: "Câu nào hỏi đường lịch sự nhất?",
-    options: [
-      "Excuse me, where is the library?",
-      "Library go where?",
-      "You tell me library.",
-    ],
-    answer: "Excuse me, where is the library?",
-  },
-];
-
 const EVENT_LABELS: Record<LearningEventType, string> = {
   lesson_completed: "Hoàn thành bài học",
   review_session_completed: "Hoàn thành phiên ôn tập",
@@ -67,24 +46,47 @@ const EVENT_LABELS: Record<LearningEventType, string> = {
 export function KidsProfileClient() {
   const router = useRouter();
   const { account, isAuthReady, logout, updateProfile } = useKidsAuth();
-  const {
-    progress,
-    recentEvents,
-    isReady,
-    recordReviewSession,
-    recordPlacementResult,
-  } = useKidsProgress();
+  const { progress, recentEvents, isReady } = useKidsProgress();
 
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
   const [editStage, setEditStage] = useState<KidStage>("primary_1_2");
   const [editMascot, setEditMascot] = useState<MascotId>("bunny");
+  const [profileLockedByParent, setProfileLockedByParent] = useState(true);
+  const [badgesUnlockedCount, setBadgesUnlockedCount] = useState(0);
+  const [badgesList, setBadgesList] = useState<
+    ReturnType<typeof computeAchievementBadges>
+  >([]);
 
-  const [showPlacement, setShowPlacement] = useState(false);
-  const [placementAnswers, setPlacementAnswers] = useState<
-    Record<string, string>
-  >({});
-  const [activityNotice, setActivityNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isAuthReady || !account || account.role === "admin") return;
+    fetch("/api/account/parent-controls")
+      .then((r) => r.json())
+      .then((d: { ok?: boolean; controls?: { lockChildProfileEdits?: boolean } }) => {
+        if (d.ok && typeof d.controls?.lockChildProfileEdits === "boolean") {
+          setProfileLockedByParent(d.controls.lockChildProfileEdits);
+        }
+      })
+      .catch(() => {});
+
+    const smart = readSmartStudyStore(account.id);
+    const avgPron =
+      smart.pronunciationScores.length > 0
+        ? Math.round(
+            smart.pronunciationScores.reduce((s, v) => s + v, 0) /
+              smart.pronunciationScores.length
+          )
+        : null;
+    const mastered = smart.srsWords.filter((w) => w.box === 3).length;
+    const computed = computeAchievementBadges({
+      progress,
+      offlineCount: listOfflineLessons().length,
+      avgPronunciation: avgPron,
+      masteredSrsWords: mastered,
+    });
+    setBadgesList(computed);
+    setBadgesUnlockedCount(computed.filter((b) => b.unlocked).length);
+  }, [account, isAuthReady, progress]);
 
   // Admin accounts do not use learner profile/progress screens -> redirect cleanly to /admin
   useEffect(() => {
@@ -182,41 +184,6 @@ export function KidsProfileClient() {
     if (res.ok) setEditing(false);
   };
 
-  const handleSubmitQuickPlacement = (e: React.FormEvent) => {
-    e.preventDefault();
-    const correct = QUICK_PLACEMENT_QUESTIONS.filter(
-      (q) => placementAnswers[q.id] === q.answer
-    ).length;
-    const score = Math.round(
-      (correct / QUICK_PLACEMENT_QUESTIONS.length) * 100
-    );
-    const estimatedLevel: Exclude<EstimatedCefrLevel, null> =
-      correct === 3 ? "A2" : correct === 2 ? "A1" : "Pre-A1";
-
-    recordPlacementResult({
-      estimatedLevel,
-      score,
-      totalQuestions: QUICK_PLACEMENT_QUESTIONS.length,
-    });
-    setShowPlacement(false);
-    setPlacementAnswers({});
-    setActivityNotice(
-      `Tuyệt vời! Đã cập nhật trình độ của bé là ${estimatedLevel} (${score}%) 🎉`
-    );
-  };
-
-  const handleQuickReview = () => {
-    const reviewedCount = Math.max(3, progress.completedSlugs.length * 4);
-    recordReviewSession({
-      score: 100,
-      reviewedCount,
-      lessonSlug: progress.completedSlugs[0] ?? null,
-    });
-    setActivityNotice(
-      `Hoan hô! Bé vừa ôn tập xong ${reviewedCount} thẻ từ vựng ⭐`
-    );
-  };
-
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-6 py-8 sm:py-10 space-y-6">
       {/* Kid Profile Hero */}
@@ -272,14 +239,32 @@ export function KidsProfileClient() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={openEdit}
-              className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-slate-200 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            <Link
+              href="/phu-huynh"
+              className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-sky-200 bg-sky-50 px-4 py-2 text-xs sm:text-sm font-black text-sky-800 hover:bg-sky-100"
             >
-              <Edit3 className="h-4 w-4" />
-              Đổi bạn thú bông
-            </button>
+              <ShieldCheck className="h-4 w-4" />
+              Cổng Phụ huynh
+            </Link>
+            {profileLockedByParent ? (
+              <Link
+                href="/phu-huynh"
+                title="Phụ huynh đã khóa chỉnh sửa thông tin tài khoản quan trọng"
+                className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-amber-200 bg-amber-50 px-4 py-2 text-xs sm:text-sm font-extrabold text-amber-800 hover:bg-amber-100"
+              >
+                <Lock className="h-4 w-4" />
+                Hồ sơ đang khóa PIN
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={openEdit}
+                className="inline-flex items-center gap-1.5 rounded-2xl border-2 border-slate-200 px-4 py-2 text-xs sm:text-sm font-extrabold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                <Edit3 className="h-4 w-4" />
+                Đổi bạn thú bông
+              </button>
+            )}
             <button
               type="button"
               onClick={logout}
@@ -401,12 +386,6 @@ export function KidsProfileClient() {
           </div>
         </div>
 
-        {activityNotice && (
-          <div className="rounded-2xl border-2 border-sky-200 bg-sky-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-sky-800">
-            {activityNotice}
-          </div>
-        )}
-
         <div className="flex flex-wrap gap-3 pt-1">
           <Link
             href="/"
@@ -414,22 +393,20 @@ export function KidsProfileClient() {
           >
             🚀 Học bài tiếp nào
           </Link>
-          <button
-            type="button"
-            onClick={() => setShowPlacement((prev) => !prev)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-4 py-3 text-sm font-black text-white hover:bg-sky-600 cursor-pointer"
+          <Link
+            href="/kiem-tra-dau-vao"
+            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-sky-500 border-b-4 border-sky-700 px-4 py-3 text-sm font-black text-white hover:bg-sky-600"
           >
             <Award className="h-4 w-4" />
-            Kiểm tra trình độ
-          </button>
-          <button
-            type="button"
-            onClick={handleQuickReview}
-            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-amber-500 border-b-4 border-amber-700 px-4 py-3 text-sm font-black text-white hover:bg-amber-600 cursor-pointer"
+            Kiểm tra đầu vào
+          </Link>
+          <Link
+            href="/on-tap"
+            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-amber-500 border-b-4 border-amber-700 px-4 py-3 text-sm font-black text-white hover:bg-amber-600"
           >
             <RotateCcw className="h-4 w-4" />
-            Ôn tập nhanh
-          </button>
+            Ôn tập thông minh
+          </Link>
           <Link
             href="/ai-studio"
             className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-violet-500 border-b-4 border-violet-700 px-4 py-3 text-sm font-black text-white hover:bg-violet-600"
@@ -439,70 +416,36 @@ export function KidsProfileClient() {
           </Link>
         </div>
 
-        {/* Quick Placement Mini Test */}
-        {showPlacement && (
-          <form
-            onSubmit={handleSubmitQuickPlacement}
-            className="rounded-3xl border-2 border-sky-200 bg-sky-50/70 p-5 space-y-4"
-          >
+        {/* Achievement Badges Showcase */}
+        {badgesList.length > 0 && (
+          <div className="rounded-3xl border-2 border-amber-200 bg-amber-50/40 p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-black text-slate-900">
-                Kiểm tra nhanh trình độ của bé (3 câu)
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowPlacement(false)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <p className="text-sm font-black text-slate-900">
+                🏅 Bộ sưu tập Huy hiệu thành tích ({badgesUnlockedCount}/{badgesList.length})
+              </p>
+              <Link href="/bang-xep-hang" className="text-xs font-black text-amber-700 hover:underline">
+                Xem Bảng xếp hạng →
+              </Link>
             </div>
-            <div className="space-y-3">
-              {QUICK_PLACEMENT_QUESTIONS.map((q, idx) => (
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              {badgesList.map((b) => (
                 <div
-                  key={q.id}
-                  className="rounded-2xl bg-white p-3.5 border border-sky-100 space-y-2"
+                  key={b.id}
+                  title={`${b.title}: ${b.desc}`}
+                  className={`rounded-2xl border p-2 text-center ${
+                    b.unlocked
+                      ? "border-amber-300 bg-white shadow-2xs"
+                      : "border-slate-200 bg-slate-100/70 opacity-50 grayscale"
+                  }`}
                 >
-                  <p className="text-xs sm:text-sm font-extrabold text-slate-800">
-                    {idx + 1}. {q.prompt}
+                  <span className="text-2xl">{b.emoji}</span>
+                  <p className="text-[10px] font-black text-slate-800 leading-tight mt-0.5 line-clamp-2">
+                    {b.title}
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    {q.options.map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() =>
-                          setPlacementAnswers((prev) => ({
-                            ...prev,
-                            [q.id]: opt,
-                          }))
-                        }
-                        className={`rounded-xl border-2 px-3 py-1.5 text-xs font-bold cursor-pointer ${
-                          placementAnswers[q.id] === opt
-                            ? "border-sky-500 bg-sky-100 text-sky-900"
-                            : "border-slate-200 bg-slate-50 text-slate-700"
-                        }`}
-                      >
-                        {opt}
-                      </button>
-                    ))}
-                  </div>
                 </div>
               ))}
             </div>
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={
-                  Object.keys(placementAnswers).length <
-                  QUICK_PLACEMENT_QUESTIONS.length
-                }
-                className="rounded-2xl bg-sky-600 border-b-4 border-sky-800 px-5 py-2 text-xs font-black text-white disabled:opacity-50 cursor-pointer"
-              >
-                Nộp bài & Cập nhật trình độ
-              </button>
-            </div>
-          </form>
+          </div>
         )}
       </section>
 
