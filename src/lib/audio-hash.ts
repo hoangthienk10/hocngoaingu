@@ -48,5 +48,5 @@ export function resolveStaticAudioUrl(id: string): string {
   const cdnBase = (process.env.NEXT_PUBLIC_AUDIO_CDN_URL ?? "")
     .trim()
     .replace(/\/+$/, "");
-  return `${cdnBase}/audio/${id}.mp3?v=2`;
+  return `${cdnBase}/audio/${id}.mp3?v=3`;
 }
